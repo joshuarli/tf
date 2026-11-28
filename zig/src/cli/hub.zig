@@ -9,24 +9,7 @@ pub const GiB: u64 = 1 << 30;
 pub const Family = struct { model_type: []const u8, title: []const u8, formats: []const []const u8 };
 
 const titles = [_]struct { model_type: []const u8, title: []const u8 }{
-    .{ .model_type = "nemotron_h", .title = "Nemotron 3.5 Lightning" },
-    .{ .model_type = "nemotron_h_omni", .title = "Nemotron 3.5 Super VL" },
-    .{ .model_type = "qwen4_exp", .title = "Qwen3.8 Flash Next" },
-    .{ .model_type = "glm5_next", .title = "GLM-5.3-Flash" },
-    .{ .model_type = "mistral3", .title = "Mistral3 wrapper (LightOnOCR-3-1B only)" },
-    .{ .model_type = "lighton_ocr", .title = "LightOnOCR-3-1B" },
-    .{ .model_type = "qwen3_5", .title = "Qwen3.5-2B or Qwen3.8-27B" },
-    .{ .model_type = "qwen3_5_moe", .title = "Qwen3.5-MoE (Ornith-1.5-122B)" },
-    .{ .model_type = "gemma4", .title = "Gemma 4 31B" },
-    .{ .model_type = "gemma4_unified", .title = "Gemma 4 12B" },
-    .{ .model_type = "step5_vl", .title = "Step-5-Preview" },
-    .{ .model_type = "spark2_5", .title = "Spark-X2.6-4B" },
-    .{ .model_type = "minimax_m3_vl", .title = "MiniMax-M3.1-Flash" },
-    .{ .model_type = "llama", .title = "Llama architecture (Nanbeige4.3-33B)" },
-    .{ .model_type = "flint", .title = "Flint" },
-    .{ .model_type = "ricursive", .title = "Ripple-65B (ricursive)" },
-    .{ .model_type = "lfm2_moe", .title = "LFM2.5-24B-A2B" },
-    .{ .model_type = "unlimited-ocr", .title = "Unlimited-OCR-2" },
+    .{ .model_type = "inkling2_loop", .title = "Inkling 2 Mini" },
 };
 
 /// The family that serves `model_type` from the engine registry, or null when Zig cannot serve it (the 0.6 line may).
@@ -283,8 +266,7 @@ test "security: negative quantization metadata is refused without a cast trap" {
 }
 
 test "family detection matches the registry and refuses unknown types" {
-    try std.testing.expectEqualStrings("Nemotron 3.5 Lightning", family("nemotron_h").?.title);
-    try std.testing.expectEqualStrings("Qwen3.8 Flash Next", family("qwen4_exp").?.title);
+    try std.testing.expectEqualStrings("Inkling 2 Mini", family("inkling2_loop").?.title);
     // Every family the linked registry serves resolves; the titles are display names, so only their presence is fixed.
     for (engines.families) |f| try std.testing.expect(family(f.model_type) != null);
     try std.testing.expect(family("gemma3n") == null);

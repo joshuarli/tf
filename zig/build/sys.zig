@@ -31,17 +31,7 @@ const Walk = struct {
         // only TensorFold's own sources see it; the sys module itself and generated modules do not
         if (m.root_source_file) |root| if (root == .src_path and !m.import_table.contains("sys") and !std.mem.endsWith(u8, root.src_path.sub_path, "platform/sys.zig"))
             m.addImport("sys", w.sys(target));
-        if (m.root_source_file) |root| if (root == .src_path) {
-            const path = root.src_path.sub_path;
-            if ((std.mem.endsWith(u8, path, "native/metal.zig") or std.mem.endsWith(u8, path, "tests/contract/metal_main.zig")) and !m.import_table.contains("qwen4"))
-                @import("qwen4.zig").metalNative(w.b, target, m);
-            const needs_memory = std.mem.indexOf(u8, path, "flashnext") != null or
-                std.mem.indexOf(u8, path, "residency") != null or std.mem.endsWith(u8, path, "cli/tests.zig") or
-                std.mem.endsWith(u8, path, "src/tensorfold.zig") or std.mem.endsWith(u8, path, "cli/cli.zig") or
-                std.mem.endsWith(u8, path, "native/metal.zig") or std.mem.endsWith(u8, path, "src/main.zig");
-            if (needs_memory and !std.mem.endsWith(u8, path, "flashnext/load_memory.zig") and !m.import_table.contains("flashnext_memory"))
-                m.addImport("flashnext_memory", w.memory(target));
-        };
+        // no per-module wiring beyond `sys`
         for (m.import_table.values()) |dep| w.module(dep, target);
     }
 

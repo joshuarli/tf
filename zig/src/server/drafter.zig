@@ -16,7 +16,6 @@ pub fn modelType(config: json.Value) ?[]const u8 {
 /// A drafter made for one family and shape: the target's hidden size and layer count.
 const Known = struct { model_type: []const u8, hidden: i64, layers: i64, repo: []const u8 };
 const known_drafters = [_]Known{
-    .{ .model_type = "qwen3_5", .hidden = 5120, .layers = 64, .repo = "z-lab/Qwen3.8-27B-DFlash2" },
     .{ .model_type = "inkling2_loop", .hidden = 2304, .layers = 24, .repo = "incoai/Inkling-2-Mini-DFlash2" },
 };
 

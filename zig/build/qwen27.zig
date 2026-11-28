@@ -1,4 +1,4 @@
-//! The Qwen3.8-27B half of the Metal build: the core modules its engine imports by name, its programs and tests.
+//! The shared Qwen27 modules the Inkling 2 Mini drafter imports by name.
 
 const std = @import("std");
 
@@ -51,11 +51,4 @@ pub fn engineModules(b: *std.Build, target: std.Build.ResolvedTarget, metal: *st
     engine.addImport("tree_commit_gpu", s.tree_commit);
     engine.addImport("draft_ops", s.draft_ops);
     return s;
-}
-
-/// A program that builds into zig-out/bin under its own step.
-fn program(b: *std.Build, name: []const u8, about: []const u8, path: []const u8, target: std.Build.ResolvedTarget, strip: bool, imports: []const std.Build.Module.Import) *std.Build.Step.Compile {
-    const exe = b.addExecutable(.{ .name = name, .root_module = b.createModule(.{ .root_source_file = b.path(path), .target = target, .optimize = .ReleaseSafe, .link_libc = true, .strip = if (strip) true else null, .imports = imports }) });
-    b.step(name, about).dependOn(&b.addInstallArtifact(exe, .{}).step);
-    return exe;
 }

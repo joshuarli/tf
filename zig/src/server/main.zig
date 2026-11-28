@@ -17,17 +17,17 @@ const api = @import("engine_api");
 const recall_open = @import("recall_open.zig");
 const benchmark = @import("benchmark.zig");
 const checkpoint_cli = @import("checkpoint_cli");
-const pdf_worker = @import("pdf_worker.zig");
-const web_cli = @import("web_cli.zig");
 const chat_cli = @import("chat_cli.zig");
-const launch_cli = @import("launch_cli.zig");
 const device_cli = @import("device_cli.zig");
+const sys = @import("sys");
+
+const commands = "usage: tensorfold-native --version | capabilities --json | device [--json] [--rescan] | models [--json] | info MODEL | pull REPO[@REVISION] | rm REPO[@REVISION] | log [list|show ID|follow] [PATH] | slide rollback FOLDER | slide audit [flags] | serve MODEL [flags] | benchmark MODEL [flags] | chat [MODEL] [flags]\n";
 
 const usage_line = "usage: tensorfold serve [-h] [--config FILE.toml] [--host HOST] [--port PORT] [--unix-socket PATH] [--name NAME] [--chat-template FILE]" ++
     " [--alias ALIAS] [--allowed-host NAME] [--allowed-origin ORIGIN] [--cors-origin ORIGIN] [--api-key API_KEY] [--api-key-file API_KEY_FILE] [--metrics-open] [--dashboard] [--log-json]" ++
     " [--max-inflight N] [--max-inflight-per-key N] [--requests-per-second N] [--request-burst N]" ++
     " [--max-connections N] [--max-connections-per-address N] [--trusted-proxy ADDRESS]" ++
-    " [--context CONTEXT] [--profile stable] [--speed-up SETTINGS] [--prompt-cache-gib PROMPT_CACHE_GIB] [--prompt-cache-disk DIR]" ++
+    " [--context CONTEXT] [--profile stable] [--prompt-cache-gib PROMPT_CACHE_GIB] [--prompt-cache-disk DIR]" ++
     " [--prompt-cache-over-cap] [--cache-salt-per-key] [--learn] [--learn-dir LEARN_DIR] [--learn-gib LEARN_GIB]" ++
     " [--learn-conversations] [--learn-daily-gib LEARN_DAILY_GIB] [--recall] [--recall-dir RECALL_DIR]" ++
     " [--recall-gib RECALL_GIB] [--recall-read-only] [--max-tokens MAX_TOKENS]" ++
@@ -35,17 +35,10 @@ const usage_line = "usage: tensorfold serve [-h] [--config FILE.toml] [--host HO
     " [--thinking | --no-thinking] [--reasoning-effort {low,medium,high,xhigh}]" ++
     " [--thinking-budget THINKING_BUDGET] [--thinking-reserve THINKING_RESERVE] [--loop-guard] [--loop-guard-stop] [--tool-think-close] [--no-drafts]" ++
     " [--drafter DRAFTER]" ++
-    " [--drafter-bits {0,4}] [--record RECORD] [--keep-warm SECONDS] [--idle-unload SECONDS]" ++
-    " [--silence-floor-dbfs DBFS] [--silence-seconds SECONDS]" ++
-    " [--silence-onset-s SECONDS] [--silence-onset-voiced-s SECONDS]" ++
-    " [--silence-mid-s SECONDS] [--silence-mid-min-voiced-s SECONDS] [--silence-redraws N]" ++
-    " [--silence-redraw-budget-s SECONDS] [--silence-redraw-controls LIST]" ++
-    " [--short-reply-ratio R] [--short-reply-chars-per-s CPS]" ++
-    " [--register-redraw-st ST] [--register-redraw-high PERCENT] [--register-high-hz HZ]" ++
+    " [--drafter-bits {0,4}] [--keep-warm SECONDS] [--idle-unload SECONDS]" ++
     " [--compact-at COMPACT_AT] [--compact-keep COMPACT_KEEP]" ++
     " [--compact-memory COMPACT_MEMORY] [--slide] [--slide-graph SLIDE_GRAPH] [--slide-drift-gate] [--parallel PARALLEL]" ++
-    " [--cortheon] [--execution-witness] [--no-update-check] [--backend {auto,mlx,cuda}] [--device DEVICE]" ++
-    " [--segments SEGMENTS] model\n";
+    " [--cortheon] [--execution-witness] [--no-update-check] [--backend {auto,mlx}] model\n";
 const not_lanes = "--recall drafts from a record in the lane engine's rounds, " ++
     "which this model's engine does not run: serve it without --recall, --recall-dir, " ++
     "--recall-gib or --recall-read-only";
@@ -64,7 +57,6 @@ pub fn main(init: std.process.Init) !u8 {
     const io = init.io;
     const a = init.arena.allocator();
     const argv = try init.minimal.args.toSlice(a);
-    if (comptime @import("builtin").os.tag != .windows) if (argv.len == 2 and std.mem.eql(u8, argv[1], pdf_worker.arg)) pdf_worker.serve();
     // These commands must work without a model, driver, GPU or checkout.
     if (argv.len == 2 and std.mem.eql(u8, argv[1], "--version")) {
         try std.Io.File.stdout().writeStreamingAll(io, "tensorfold-native " ++ @import("build_options").version ++ "\n");
@@ -73,20 +65,10 @@ pub fn main(init: std.process.Init) !u8 {
     // help and a bare run lead with what this machine runs: the saved profile, or a quick scan with no driver
     if (argv.len == 2 and (std.mem.eql(u8, argv[1], "--help") or std.mem.eql(u8, argv[1], "-h") or std.mem.eql(u8, argv[1], "help"))) {
         try std.Io.File.stdout().writeStreamingAll(io, device_cli.summary(init));
-        try std.Io.File.stdout().writeStreamingAll(io, "usage: tensorfold-native --version | capabilities --json | device [--json] [--rescan] | models [--json] | info MODEL | pull REPO[@REVISION] | rm REPO[@REVISION] | log [list|show ID|follow] [PATH] | slide rollback FOLDER | web [ARGS...] | launch <agent> [args...] | slide audit [flags] | serve MODEL [flags] | benchmark MODEL [flags] | chat [MODEL] [flags]\n" ++ usage_line);
+        try std.Io.File.stdout().writeStreamingAll(io, commands ++ usage_line);
         return 0;
     }
     if (argv.len >= 2 and std.mem.eql(u8, argv[1], "device")) return device_cli.main(init, argv[2..]);
-    if (argv.len >= 2 and std.mem.eql(u8, argv[1], "web")) {
-        const options = @import("build_options");
-        return web_cli.main(init, argv[2..], .{ .version = options.version, .is_release = options.is_release });
-    }
-    if (argv.len >= 2 and std.mem.eql(u8, argv[1], "launch")) {
-        var launch_out: [1024]u8 = undefined;
-        var launch_writer = std.Io.File.stdout().writerStreaming(io, &launch_out);
-        defer launch_writer.interface.flush() catch {};
-        return launch_cli.command(&.{ .a = a, .io = io, .environ = init.environ_map, .out = &launch_writer.interface }, argv[2..]);
-    }
     if (argv.len >= 3 and std.mem.eql(u8, argv[1], "serve")) {
         for (argv[2..]) |arg| if (std.mem.eql(u8, arg, "--help") or std.mem.eql(u8, arg, "-h")) {
             try std.Io.File.stdout().writeStreamingAll(io, usage_line);
@@ -101,8 +83,18 @@ pub fn main(init: std.process.Init) !u8 {
         if (try engines.environment(a, .{})) |why| return fail(why);
         var out: std.Io.Writer.Allocating = .init(a);
         var caps = engines.capabilities(a);
-        caps.optional_libraries = try @import("core").picture.runtime.probe(a, io);
-        caps.p2p = engines.p2p(a);
+        const libs = sys.optional_libraries;
+        const grammar = libs.spec(.grammar);
+        const executable_dir = try std.process.executableDirPathAlloc(io, a);
+        defer a.free(executable_dir);
+        const libraries = [_]libs.Status{.{
+            .name = grammar.name,
+            .feature = grammar.feature,
+            .soname = grammar.names[0],
+            .found = libs.found(grammar, a, sys, executable_dir),
+            .install = grammar.install,
+        }};
+        caps.optional_libraries = &libraries;
         try cli.capabilities(&out.writer, caps);
         try std.Io.File.stdout().writeStreamingAll(io, out.written());
         return 0;
@@ -117,7 +109,7 @@ pub fn main(init: std.process.Init) !u8 {
     // a chat with a running server works on every platform; chat_cli.zig refuses its own serve child on Windows
     if (argv.len >= 2 and std.mem.eql(u8, argv[1], "chat")) return chat_cli.main(init, argv[2..]);
     if (argv.len < 2 or !std.mem.eql(u8, argv[1], "serve")) {
-        std.debug.print("{s}usage: tensorfold-native capabilities --json | device [--json] [--rescan] | models [--json] | info MODEL | pull REPO[@REVISION] | rm REPO[@REVISION] | log [list|show ID|follow] [PATH] | slide rollback FOLDER | launch <agent> [args...] | slide audit [flags] | serve MODEL [flags] | benchmark MODEL [flags] | chat [MODEL] [flags]\n", .{if (argv.len < 2) device_cli.summary(init) else ""});
+        std.debug.print("{s}{s}", .{ if (argv.len < 2) device_cli.summary(init) else "", commands });
         return 2;
     }
     const started = std.Io.Clock.awake.now(io).toNanoseconds();

@@ -55,12 +55,17 @@ pub fn capabilities(w: *std.Io.Writer, e: Engines) !void {
     for (cli.env, 0..) |name, i| try w.print("{s}\"{s}\"", .{ if (i > 0) ", " else "", name });
     try w.writeAll("], \"optional_libraries\": ");
     try std.json.Stringify.value(e.optional_libraries, .{}, w);
-    try w.writeAll(", \"profiles\": ");
-    try std.json.Stringify.value(.{
-        .default = @tagName(api.profile.Profile.stable),
-        .available = [_][]const u8{"stable"},
-        .registered_switches = api.profile.entries,
-    }, .{}, w);
+    try w.print(", \"profiles\": {{\"default\": \"{s}\", \"available\": [\"{s}\"], \"registered_switches\": [", .{
+        @tagName(api.profile.Profile.stable), @tagName(api.profile.Profile.stable),
+    });
+    var wrote_switch = false;
+    for (api.profile.entries) |entry| {
+        if (!applies(entry, e)) continue;
+        if (wrote_switch) try w.writeAll(", ");
+        try std.json.Stringify.value(entry, .{}, w);
+        wrote_switch = true;
+    }
+    try w.writeAll("]}");
     if (e.kernel_sms) |sms| {
         try w.writeAll(", \"kernels\": ");
         try std.json.Stringify.value(e.kernels, .{}, w);
@@ -73,25 +78,28 @@ pub fn capabilities(w: *std.Io.Writer, e: Engines) !void {
     try w.writeAll("}\n");
 }
 
-test "capability audit: environment list is a subset beside the complete profile registry" {
+fn applies(entry: api.profile.Entry, e: Engines) bool {
+    for (e.families) |family| {
+        for (e.backends) |backend| {
+            if (entry.applies(family.model_type, backend)) return true;
+        }
+    }
+    return false;
+}
+
+test "Inkling capabilities omit profile switches for other families and backends" {
     var out: std.Io.Writer.Allocating = .init(std.testing.allocator);
     defer out.deinit();
-    try capabilities(&out.writer, .{ .version = "test" });
+    const inkling: Engines = .{
+        .version = "test",
+        .families = &.{.{ .model_type = "inkling2_loop", .formats = &.{"nvfp4"} }},
+        .backends = &.{"metal"},
+    };
+    try capabilities(&out.writer, inkling);
     const parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, out.written(), .{});
     defer parsed.deinit();
-    const env = parsed.value.object.get("env").?.array.items;
     const entries = parsed.value.object.get("profiles").?.object.get("registered_switches").?.array.items;
-    try std.testing.expectEqual(api.profile.entries.len, entries.len);
-    var additional: usize = 0;
-    for (entries, api.profile.entries) |value, entry| {
-        const name = value.object.get("id").?.string;
-        try std.testing.expectEqualStrings(entry.name(), name);
-        const listed = for (env) |v| {
-            if (std.mem.eql(u8, name, v.string)) break true;
-        } else false;
-        if (!listed) additional += 1;
-    }
-    try std.testing.expect(additional > 0);
+    try std.testing.expectEqual(@as(usize, 0), entries.len);
 }
 
 test "capability audit: decision-only formats are listed apart from the formats a family chats in" {
@@ -121,7 +129,11 @@ test "capability audit: decision-only formats are listed apart from the formats 
 test "capability audit: environment table omits dead readers and slide metadata names its members" {
     var out: std.Io.Writer.Allocating = .init(std.testing.allocator);
     defer out.deinit();
-    try capabilities(&out.writer, .{ .version = "test" });
+    try capabilities(&out.writer, .{
+        .version = "test",
+        .families = &.{.{ .model_type = "nemotron_h", .formats = &.{} }},
+        .backends = &.{"metal"},
+    });
     const parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, out.written(), .{});
     defer parsed.deinit();
     const env = parsed.value.object.get("env").?.array.items;

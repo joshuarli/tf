@@ -1,8 +1,9 @@
 # Inkling 2 Mini (`inkling2_loop`)
 
-The concurrent Inkling host serves no drafts. It accepts `INKLING_COPY_DRAFTS` and ignores it
-(`zig/src/native/inkling2_loop_host.zig:581`). The [copy verification receipt](../../campaign/kernels/inkling-verify.md)
-records the earlier single-stream copy drafts.
+The native Metal host serves greedy text. On M5, pass the pinned DFlash2 checkpoint with
+`--drafter DIR` or `INKLING_DRAFTER` to enable speculative decoding on the oQ4e checkpoint.
+See the [campaign runbook](../../campaign/README.md) for the pinned weights, served parity check,
+and teacher-forced oracle.
 
 This page records the graph of `thinkingmachines/Inkling-2-Mini` as read from the pinned llama.cpp reference
 (commit `40b7a546defe1f60edd1338c719552ffc58c89a0`) and the checkpoint's own config, index, quantization config and

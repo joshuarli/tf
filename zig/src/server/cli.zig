@@ -18,7 +18,6 @@ pub const Flag = struct {
     /// The value names a file or folder: a config file's relative one is read from that file's folder (cli_config.zig).
     path: bool = false,
 };
-const backend_values: []const []const u8 = if (builtin.os.tag == .macos) &.{ "auto", "mlx" } else if (served("--backend=rocm")) &.{ "auto", "rocm" } else &.{ "auto", "cuda" };
 /// The flags past the common ones the binary's backend serves, from its root's `serves` (test roots: none).
 const native_serves: []const []const u8 = if (@hasDecl(@import("root"), "serves")) @import("root").serves else &.{};
 
@@ -34,21 +33,20 @@ fn servedBy(list: []const []const u8, name: []const u8) bool {
 /// The CUDA build's own flags and variables (the Metal build refuses them).
 const cuda_build = builtin.os.tag == .linux;
 
+pub const metal_backend = "mlx";
+
 /// Python serve flags plus this binary's native-only flags; supported flags are marked native.
 pub const flags = [_]Flag{
     .{ .name = "--host", .native = true },
     .{ .name = "--allowed-host", .kind = .append, .native = true },
     .{ .name = "--allowed-origin", .kind = .append, .native = true },
     .{ .name = "--cors-origin", .kind = .append, .native = true },
-    .{ .name = "--allowed-controls", .native = true },
     .{ .name = "--port", .native = true },
     .{ .name = "--config", .native = true }, // a TOML file of these flags, read first (cli_config.zig)
     .{ .name = "--unix-socket", .path = true, .native = true },
     .{ .name = "--name", .native = true },
     .{ .name = "--chat-template", .path = true, .native = true },
-    .{ .name = "--voices", .path = true, .native = true },
-    .{ .name = "--default-voice", .native = true },
-} ++ @import("drama_cfg.zig").flags ++ @import("admission_cli.zig").flags ++ @import("connection_cli.zig").flags ++ @import("voice_cli.zig").flags ++ [_]Flag{
+} ++ @import("admission_cli.zig").flags ++ @import("connection_cli.zig").flags ++ [_]Flag{
     .{ .name = "--alias", .kind = .append, .native = true },
     .{ .name = "--name-priority", .kind = .append, .native = true },
     .{ .name = "--api-key", .kind = .append, .native = true },
@@ -57,18 +55,8 @@ pub const flags = [_]Flag{
     .{ .name = "--dashboard", .kind = .store_true, .native = true },
     .{ .name = "--log-json", .kind = .store_true, .native = true },
     .{ .name = "--vision", .kind = .store_true, .native = true },
-    .{ .name = "--vision-urls", .kind = .store_true, .native = true },
-    .{ .name = "--vision-pdf", .kind = .store_true, .native = true },
-    .{ .name = "--vision-offload", .kind = .store_true },
-    .{ .name = "--vision-max-images", .native = true },
-    .{ .name = "--vision-max-videos", .native = true },
-    .{ .name = "--vision-image-tokens", .native = true },
-    .{ .name = "--vision-image-share", .choices = &.{ "request", "fixed" }, .native = true },
-    .{ .name = "--vision-video-tokens", .native = true },
     .{ .name = "--context", .native = true },
     .{ .name = "--profile", .choices = &.{"stable"}, .native = true },
-    .{ .name = "--max-frames", .native = true },
-    .{ .name = "--speed-up", .path = true, .native = !cuda_build },
     .{ .name = "--max-tokens", .native = true },
     .{ .name = "--temperature", .native = true },
     .{ .name = "--prompt-seed", .kind = .store_true, .native = true },
@@ -87,19 +75,6 @@ pub const flags = [_]Flag{
     .{ .name = "--tool-think-close", .kind = .store_true, .native = true },
     .{ .name = "--no-drafts", .kind = .store_true, .native = true },
     .{ .name = "--keep-warm", .native = true },
-    .{ .name = "--silence-floor-dbfs", .native = true },
-    .{ .name = "--silence-seconds", .native = true },
-    .{ .name = "--silence-onset-s", .native = true },
-    .{ .name = "--silence-onset-voiced-s", .native = true },
-    .{ .name = "--silence-mid-s", .native = true },
-    .{ .name = "--silence-mid-min-voiced-s", .native = true },
-    .{ .name = "--silence-redraws", .native = true },
-    .{ .name = "--silence-redraw-budget-s", .native = true },
-    .{ .name = "--silence-redraw-controls", .native = true },
-    .{ .name = "--short-reply-ratio", .native = true },
-    .{ .name = "--short-reply-chars-per-s", .native = true },
-    .{ .name = "--register-redraw-st", .native = true },
-    .{ .name = "--register-redraw-high", .native = true },
     .{ .name = "--register-high-hz", .native = true },
     .{ .name = "--idle-unload", .native = true },
     .{ .name = "--compact-at", .native = true },
@@ -111,7 +86,6 @@ pub const flags = [_]Flag{
     .{ .name = "--drafter", .native = true },
     .{ .name = "--drafter-bits", .choices = &.{ "0", "4" }, .native = true },
     .{ .name = "--rope-yarn", .native = cuda_build },
-    .{ .name = "--record", .path = true, .native = true },
     .{ .name = "--kv-cache", .choices = &.{ "bf16", "fp8" }, .native = true },
     .{ .name = "--prompt-precision", .choices = &.{ "bf16", "int8" }, .native = true },
     .{ .name = "--mtp-drafts", .native = served("--mtp-drafts") },
@@ -129,11 +103,8 @@ pub const flags = [_]Flag{
     .{ .name = "--prefill-pass" },
     .{ .name = "--pass-cache-gib" },
     .{ .name = "--mlx-cache-gib" },
-    .{ .name = "--ssd-experts", .native = builtin.os.tag == .macos },
-    .{ .name = "--ple-on-ssd", .kind = .store_true, .native = builtin.os.tag == .macos },
-    .{ .name = "--fsr-route-trace", .path = true, .native = builtin.os.tag == .macos },
     .{ .name = "--no-update-check", .kind = .store_true, .native = true },
-    .{ .name = "--backend", .choices = &.{ "auto", "mlx", "cuda", "rocm" }, .native = true, .native_values = backend_values },
+    .{ .name = "--backend", .choices = &.{ "auto", metal_backend }, .native = true },
     .{ .name = "--tp", .native = served("--tp") }, // 1 to 64; each family admits its own worlds
     .{ .name = "--pp", .native = served("--tp") }, // 1 until pipeline stages serve (#2005)
     .{ .name = "--rank", .native = served("--tp") },
@@ -166,10 +137,13 @@ pub const flags = [_]Flag{
     .{ .name = "--execution-witness", .kind = .store_true, .native = true }, // GET /v1/execution/witness (witness.zig)
 };
 
-/// The variables this binary honours as the Python engine does, then the CUDA build's or the Metal build's.
-pub const env = [_][]const u8{ "TENSORFOLD_API_KEY", "TENSORFOLD_NO_LIVE", "TENSORFOLD_SEED_SALT", "TENSORFOLD_REQUEST_LOG", "TENSORFOLD_REQUEST_JOURNAL", "TENSORFOLD_TOOL_ID_KEY_FILE", "TENSORFOLD_PHASE_METRICS", "TENSORFOLD_LIBPDFIUM", "TENSORFOLD_MAX_PDF_PAGES", "TENSORFOLD_DEVICE_CHECK", "HF_HOME", "HF_HUB_CACHE", "BRAVE_SEARCH_API_KEY" } ++
-    (if (cuda_build) [_][]const u8{ "TF_CUDA_DEVICE", "TF_CUDA_SEGMENTS", "TENSORFOLD_CUDA_KERNELS", "TENSORFOLD_MEMORY_RESERVE_GIB", "TENSORFOLD_CUDA_MEMORY_LIMIT_GB", "TENSORFOLD_P2P_DIAGNOSTICS", "TENSORFOLD_P2P_PROBE" } else [_][]const u8{}) ++
-    (if (builtin.os.tag == .macos) [_][]const u8{"TF_Q27_PROFILE"} else [_][]const u8{});
+pub const env = [_][]const u8{
+    "TENSORFOLD_API_KEY", "TENSORFOLD_NO_LIVE", "TENSORFOLD_SEED_SALT", "TENSORFOLD_REQUEST_LOG",
+    "TENSORFOLD_REQUEST_JOURNAL", "TENSORFOLD_TOOL_ID_KEY_FILE", "TENSORFOLD_PHASE_METRICS",
+    "TENSORFOLD_DEVICE_CHECK", "HF_HOME", "HF_HUB_CACHE", "BRAVE_SEARCH_API_KEY",
+    "INKLING_DRAFTER", "INKLING_DRAFTER_BITS", "INKLING_LOAD_LIMIT_GB", "INKLING_PROFILE",
+    "INKLING_PREFIX_REUSE", "INKLING_ROLLBACK_ROWS", "INKLING_FORK_WINDOW", "INKLING_FORK_INTERVAL",
+};
 pub const Args = @import("cli_args.zig").Args;
 
 /// A usage error's message (argparse's ``error:`` line); the caller exits 2.
@@ -255,10 +229,10 @@ pub fn one(a: Allocator, out: *Args, repeated: *Repeated, flag: Flag, value: ?[]
     if (value) |v| if (flag.choices.len > 0 and !std.mem.eql(u8, flag.name, "--profile")) for (flag.choices) |c| {
         if (std.mem.eql(u8, c, v)) break;
     } else return fail(u, a, "argument {s}: invalid choice: '{s}'", .{ flag.name, v });
-    if (!flag.native) return fail(u, a, "{s} is not served by the native engine yet; the Python engine 0.6.6 serves it: python -m pip install git+https://github.com/ashhart/TensorFold.git@v0.6.6", .{flag.name});
+    if (!flag.native) return fail(u, a, "{s} is not served by the native engine yet", .{flag.name});
     if (flag.native_values) |allowed| if (value) |v| for (allowed) |x| {
         if (std.mem.eql(u8, x, v)) break;
-    } else return fail(u, a, "{s} {s} is not served by the native engine; the Python engine 0.6.6 serves it: python -m pip install git+https://github.com/ashhart/TensorFold.git@v0.6.6", .{ flag.name, v });
+    } else return fail(u, a, "{s} {s} is not served by the native engine", .{ flag.name, v });
     try apply(a, out, flag.name, value, u, repeated);
 }
 

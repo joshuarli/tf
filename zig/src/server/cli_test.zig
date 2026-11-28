@@ -57,17 +57,17 @@ test "stable profile: default and explicit spelling preserve every argument and 
     try std.testing.expectEqual(@as(usize, 1), available.len);
     try std.testing.expectEqualStrings("stable", available[0].string);
     const entries = profiles.get("registered_switches").?.array.items;
-    try std.testing.expectEqual(api.profile.entries.len, entries.len);
-    for (entries, api.profile.entries) |json_entry, row| {
-        try std.testing.expectEqualStrings(row.name(), json_entry.object.get("id").?.string);
-        try std.testing.expect(json_entry.object.get("stable").? == .null);
-    }
+    try std.testing.expectEqual(@as(usize, 0), entries.len);
 }
 
 test "stable profile: capabilities describe the shared paging variable by family without changing its name" {
     var output: std.Io.Writer.Allocating = .init(std.testing.allocator);
     defer output.deinit();
-    try capabilities(&output.writer, .{ .version = "test" });
+    try capabilities(&output.writer, .{
+        .version = "test",
+        .families = &.{ .{ .model_type = "glm5_next", .formats = &.{} }, .{ .model_type = "nemotron_h", .formats = &.{} } },
+        .backends = &.{"cuda"},
+    });
     const decoded = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, output.written(), .{});
     defer decoded.deinit();
     const entries = decoded.value.object.get("profiles").?.object.get("registered_switches").?.array.items;
@@ -96,143 +96,6 @@ test "stable profile: capabilities describe the shared paging variable by family
     try std.testing.expectEqual(@as(usize, 2), policies);
 }
 
-test "max frames CLI bounds and engine request preserve the default" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    const defaults = try parse(a, &.{"m"}, &u);
-    try std.testing.expectEqual(@as(?u32, null), defaults.max_frames);
-    try std.testing.expectEqual(@as(?u32, null), (try request(a, "d", "fish_omni", defaults)).max_frames);
-    for ([_][]const u8{ "1", "1024", "4096", "8190" }) |value| {
-        const args = try parse(a, &.{ "m", "--max-frames", value }, &u);
-        const expected = try std.fmt.parseInt(u32, value, 10);
-        try std.testing.expectEqual(@as(?u32, expected), args.max_frames);
-        try std.testing.expectEqual(args.max_frames, (try request(a, "d", "fish_omni", args)).max_frames);
-    }
-    for ([_][]const u8{ "0", "-1", "8191", "4294967296", "nan", "1.5" }) |value| {
-        try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--max-frames", value }, &u));
-    }
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--max-frames" }, &u));
-}
-
-test "voices: CLI defaults and explicit catalog" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    const defaults = try parse(a, &.{"m"}, &u);
-    try std.testing.expect(defaults.voices == null);
-    try std.testing.expectEqualStrings("default", defaults.default_voice);
-    const named = try parse(a, &.{ "m", "--voices", "catalog", "--default-voice=tone" }, &u);
-    try std.testing.expectEqualStrings("catalog", named.voices.?);
-    try std.testing.expectEqualStrings("tone", named.default_voice);
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--default-voice=../tone" }, &u));
-}
-
-test "vision image budget: explicit large budgets reach the engine, with bounded CLI inputs" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    for ([_][]const u8{ "16", "16384", "65536", "262144" }) |value| {
-        const n = try std.fmt.parseInt(u32, value, 10);
-        for ([_][]const []const u8{ &.{ "m", "--vision", "--vision-image-tokens", value }, &.{ "m", "--vision", try std.fmt.allocPrint(a, "--vision-image-tokens={s}", .{value}) } }) |argv| {
-            const vision = (try request(a, "d", "t", try parse(a, argv, &u))).vision.?; // both spellings reach the engine
-            try std.testing.expectEqual(n, vision.image_tokens);
-            try std.testing.expect(vision.image_tokens_set);
-        }
-    }
-    const normal = (try request(a, "d", "t", try parse(a, &.{ "m", "--vision" }, &u))).vision.?;
-    try std.testing.expectEqual(@as(u32, 4096), normal.image_tokens);
-    try std.testing.expect(!normal.image_tokens_set);
-    // --vision-image-share: the request's split by default, the fixed share on opt-in, and it needs --vision
-    try std.testing.expectEqual(api.ImageShare.request, normal.image_share);
-    try std.testing.expectEqual(api.ImageShare.fixed, (try request(a, "d", "t", try parse(a, &.{ "m", "--vision", "--vision-image-share=fixed" }, &u))).vision.?.image_share);
-    for ([_][]const []const u8{ &.{ "m", "--vision", "--vision-image-share", "half" }, &.{ "m", "--vision-image-share", "fixed" } }) |argv| try std.testing.expectError(error.Usage, parse(a, argv, &u));
-    for ([_][]const u8{ "15", "262145", "-1", "4294967296", "many" }) |bad|
-        try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--vision", "--vision-image-tokens", bad }, &u));
-}
-
-test "allowed controls CLI is opt-in and validates name syntax only" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    try std.testing.expect((try parse(a, &.{"m"}, &u)).allowed_controls == null);
-    const on = try parse(a, &.{ "m", "--allowed-controls", "sighs, laughs" }, &u);
-    try std.testing.expectEqualDeep(try @import("drama_allow.zig").parse("sighs, laughs"), on.allowed_controls.?);
-    const empty = try parse(a, &.{ "m", "--allowed-controls=" }, &u);
-    try std.testing.expectEqualDeep(try @import("drama_allow.zig").parse(""), empty.allowed_controls.?);
-    const open = try parse(a, &.{ "m", "--allowed-controls", "whisper,unknown,gentle robot" }, &u);
-    try std.testing.expectEqualStrings("whisper,unknown,gentle robot", open.allowed_controls.?.list);
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--allowed-controls", "[whisper]" }, &u));
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--allowed-controls" }, &u));
-    var out: std.Io.Writer.Allocating = .init(a);
-    try capabilities(&out.writer, .{ .version = "test" });
-    try std.testing.expect(std.mem.indexOf(u8, out.written(), "\"--allowed-controls\": {}") != null);
-}
-
-test "silence redraw flags are opt-in and need a redraw count and the guard" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    try std.testing.expectEqualDeep(@import("speech_redraw.zig").Policy{}, (try parse(a, &.{"m"}, &u)).redraw);
-    const guard = [_][]const u8{ "m", "--silence-floor-dbfs=-60", "--silence-seconds=1" };
-    const on = try parse(a, &(guard ++ .{ "--silence-redraws", "2", "--silence-redraw-budget-s=30", "--silence-redraw-controls=", "--short-reply-ratio=0.25", "--short-reply-chars-per-s", "12" }), &u);
-    try std.testing.expectEqual(@as(?u8, 2), on.redraw.max);
-    try std.testing.expectEqual(@as(?f64, 30), on.redraw.budget_s);
-    try std.testing.expectEqualStrings("", on.redraw.controls.?.list);
-    try std.testing.expectEqual(@as(?f64, 0.25), on.redraw.short_ratio);
-    try std.testing.expectEqual(@as(?f64, 12), on.redraw.short_chars_per_s);
-    try std.testing.expect(on.redraw.refusal("nemotron_h") != null);
-    const zero = try parse(a, &.{ "m", "--silence-redraws=0" }, &u);
-    try std.testing.expect(zero.redraw.refusal("nemotron_h") != null);
-    try std.testing.expect(zero.redraw.refusal("fish_omni") == null);
-    for ([_][]const []const u8{
-        &.{ "m", "--silence-redraws", "1" },
-        &(guard ++ .{ "--silence-redraw-budget-s", "30" }),
-        &(guard ++ .{ "--silence-redraw-controls", "sighs" }),
-        &(guard ++ .{ "--silence-redraws", "256" }),
-        &(guard ++ .{ "--silence-redraws", "1", "--silence-redraw-budget-s", "0" }),
-        &(guard ++ .{ "--silence-redraws", "1", "--silence-redraw-controls", "[sighs]" }),
-        &(guard ++ .{ "--short-reply-ratio", "0.25", "--short-reply-chars-per-s", "12" }),
-        &(guard ++ .{ "--silence-redraws", "1", "--short-reply-ratio", "0.25" }),
-        &(guard ++ .{ "--silence-redraws", "1", "--short-reply-chars-per-s", "12" }),
-        &(guard ++ .{ "--silence-redraws", "1", "--short-reply-ratio", "1", "--short-reply-chars-per-s", "12" }),
-        &(guard ++ .{ "--silence-redraws", "1", "--short-reply-ratio", "0.25", "--short-reply-chars-per-s", "0" }),
-    }) |bad| try std.testing.expectError(error.Usage, parse(a, bad, &u));
-    var out: std.Io.Writer.Allocating = .init(a);
-    try capabilities(&out.writer, .{ .version = "test" });
-    for ([_][]const u8{ "--silence-redraws", "--silence-redraw-budget-s", "--silence-redraw-controls", "--short-reply-ratio", "--short-reply-chars-per-s" }) |flag|
-        try std.testing.expect(std.mem.indexOf(u8, out.written(), try std.fmt.allocPrint(a, "\"{s}\": {{}}", .{flag})) != null);
-}
-
-test "register flags are opt-in, all or none, and may set a redraw budget without silence redraws" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    try std.testing.expect(!(try parse(a, &.{"m"}, &u)).redraw.register.on());
-    const rule = [_][]const u8{ "m", "--register-redraw-st", "6", "--register-redraw-high=50", "--register-high-hz", "300" };
-    const on = try parse(a, &(rule ++ .{ "--silence-redraw-budget-s", "30" }), &u);
-    try std.testing.expectEqualDeep(@import("speech_register.zig").Rule{ .st = 6, .high = 50, .high_hz = 300 }, on.redraw.register);
-    try std.testing.expectEqual(@as(?f64, 30), on.redraw.budget_s);
-    for ([_][]const []const u8{
-        &.{ "m", "--register-redraw-st", "6" },
-        &.{ "m", "--register-redraw-high", "50", "--register-high-hz", "300" },
-        rule[0..4],
-        &(rule ++ .{ "--register-redraw-st", "0" }),
-        &(rule ++ .{ "--register-high-hz", "700" }),
-        &(rule ++ .{ "--silence-redraw-controls", "sighs" }),
-    }) |bad| try std.testing.expectError(error.Usage, parse(a, bad, &u));
-    var out: std.Io.Writer.Allocating = .init(a);
-    try capabilities(&out.writer, .{ .version = "test" });
-    for ([_][]const u8{ "--register-redraw-st", "--register-redraw-high", "--register-high-hz" }) |flag|
-        try std.testing.expect(std.mem.indexOf(u8, out.written(), try std.fmt.allocPrint(a, "\"{s}\": {{}}", .{flag})) != null);
-}
-
 test "parse and capabilities share the table" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -245,7 +108,6 @@ test "parse and capabilities share the table" {
     try std.testing.expectEqualStrings("x", (try parse(a, &.{ "m", "--drafter", "x" }, &u)).drafter.?);
     try std.testing.expectEqual(@as(u8, 0), (try parse(a, &.{ "m", "--drafter-bits", "0" }, &u)).drafter_bits);
     try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--drafter-bits", "8" }, &u));
-    try std.testing.expectEqualStrings("/r", (try parse(a, &.{ "m", "--record", "/r" }, &u)).record.?);
     try std.testing.expectEqualStrings("fp8", (try parse(a, &.{ "m", "--kv-cache", "fp8" }, &u)).kv_cache);
     try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--kv-cache", "int4" }, &u));
     try std.testing.expectEqualStrings("int8", (try parse(a, &.{ "m", "--prompt-precision", "int8" }, &u)).prompt_precision);
@@ -289,15 +151,11 @@ test "parse and capabilities share the table" {
     try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--compact-at", "0" }, &u));
     try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--compact-at", "2" }, &u));
     try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--compact-keep", "-1" }, &u));
-    const urls = try parse(a, &.{ "m", "--vision", "--vision-urls" }, &u);
-    try std.testing.expect(urls.vision and urls.vision_urls);
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--vision-urls" }, &u));
-    try std.testing.expectEqualStrings("--vision-urls needs --vision", u.message);
-    const pdfs = try parse(a, &.{ "m", "--vision", "--vision-pdf" }, &u);
-    try std.testing.expect(pdfs.vision and pdfs.vision_pdf);
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--vision-pdf" }, &u));
-    try std.testing.expectEqualStrings("--vision-pdf needs --vision", u.message);
-    try std.testing.expect(std.mem.indexOf(u8, doc, "\"--vision-pdf\": {}") != null);
+    try std.testing.expect((try parse(a, &.{ "m", "--vision" }, &u)).vision);
+    for ([_][]const u8{ "--vision-urls", "--vision-pdf", "--voices", "--record" }) |flag| {
+        try std.testing.expectError(error.Usage, parse(a, &.{ "m", flag }, &u));
+        try std.testing.expect(std.mem.indexOf(u8, doc, flag) == null);
+    }
 }
 
 test "learned disk floor parses once with a finite byte-safe default and is a native capability" {
@@ -332,36 +190,6 @@ test "an engine is asked for what the flags say, and the defaults of the flags n
     try std.testing.expectEqual(@as(?f64, 0.5), gpu.mtp_confidence);
     try std.testing.expectEqual(@as(i64, 3), gpu.keep);
     try std.testing.expectEqualStrings("matrix=off", gpu.policy);
-}
-
-test "--device and --segments: CUDA builds serve them, values checked; --speed-up is the Mac build's" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    if (cuda_build) {
-        const args = try parse(a, &.{ "m", "--device", "1", "--segments=2" }, &u);
-        try std.testing.expectEqual(@as(?u32, 1), args.device);
-        try std.testing.expectEqual(@as(?u32, 2), args.segments);
-    } else try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--device", "1" }, &u));
-    if (cuda_build) try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--speed-up", "pair.json" }, &u)) else try std.testing.expectEqualStrings("pair.json", (try parse(a, &.{ "m", "--speed-up", "pair.json" }, &u)).speed_up.?);
-    var out: Args = .{};
-    try std.testing.expect(try cudaFlag(a, &out, "--device", "0", &u));
-    try std.testing.expectEqual(@as(?u32, 0), out.device);
-    try std.testing.expectError(error.Usage, cudaFlag(a, &out, "--device", "-1", &u));
-    try std.testing.expectError(error.Usage, cudaFlag(a, &out, "--segments", "0", &u));
-    try std.testing.expect(try cudaFlag(a, &out, "--segments", "4", &u));
-    try std.testing.expectEqual(@as(?u32, 4), out.segments);
-    try std.testing.expect(!try cudaFlag(a, &out, "--port", "1", &u));
-    try std.testing.expect(try cudaFlag(a, &out, "--loops", "4", &u));
-    try std.testing.expectEqual(@as(?u32, 4), (try request(a, "d", "dory", out)).loops);
-    try std.testing.expectError(error.Usage, cudaFlag(a, &out, "--loops", "-1", &u));
-    try std.testing.expect(parallelFixed("3") and !parallelFixed("auto") and !parallelFixed("x"));
-    // --rope-yarn: a factor that reaches the engine's request; the families and engines that lack YaRN refuse it
-    try std.testing.expect(try cudaFlag(a, &out, "--rope-yarn", "4", &u));
-    try std.testing.expectEqual(@as(?f64, 4), (try request(a, "d", "qwen3_5_moe", out)).rope_yarn);
-    try std.testing.expectError(error.Usage, cudaFlag(a, &out, "--rope-yarn", "four", &u));
-    if (cuda_build) try std.testing.expectEqual(@as(?f64, 2), (try parse(a, &.{ "m", "--rope-yarn", "2" }, &u)).rope_yarn);
 }
 
 test "the GPU engine's flags: refused and unlisted unless the backend serves them, values checked" {
@@ -422,25 +250,6 @@ test "--spill-gib asks the engine for the conversation store, spilling only what
     try std.testing.expectStringStartsWith(u.message, "--spill-gib writes evicted states to the conversation store");
 }
 
-test "silence guard flags are opt-in and reach native open options" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var usage: Usage = .{};
-    try std.testing.expect(!(try parse(a, &.{"m"}, &usage)).silence.enabled());
-    try std.testing.expect((try parse(a, &.{ "m", "--silence-seconds=0" }, &usage)).silence.refusal("nemotron_h") != null);
-    const args = try parse(a, &.{ "m", "--silence-floor-dbfs=-80", "--silence-seconds", "0.5" }, &usage);
-    const opened = try request(a, "m", "drama3", args);
-    try std.testing.expectEqual(args.silence, opened.silence);
-    try std.testing.expect(opened.silence.enabled());
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--silence-seconds", "1" }, &usage));
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--silence-seconds", "nan" }, &usage));
-    const onset = try parse(a, &.{ "m", "--silence-floor-dbfs=-80", "--silence-seconds", "2", "--silence-onset-s", "1", "--silence-onset-voiced-s", "0.5" }, &usage);
-    try std.testing.expectEqual(api.speech_guard.Config{ .floor_dbfs = -80, .seconds = 2, .onset_seconds = 1, .onset_voiced_seconds = 0.5 }, (try request(a, "m", "drama3", onset)).silence);
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--silence-floor-dbfs=-80", "--silence-seconds", "2", "--silence-onset-s", "1" }, &usage));
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--silence-onset-s=0" }, &usage));
-}
-
 test "runtime library: capabilities serializes found and missing dependencies with escaped descriptions" {
     const libs = @import("sys").optional_libraries;
     const specs = [_]libs.Spec{ libs.spec(.nccl), libs.spec(.cublaslt) };
@@ -476,20 +285,6 @@ test "capabilities: a p2p summary appears only when the engine gives one, as its
     const parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, out.written(), .{});
     defer parsed.deinit();
     try std.testing.expectEqualStrings("580.65.06", parsed.value.object.get("p2p").?.object.get("driver").?.string);
-}
-
-test "--silence-mid-s is opt-in, needs the tail guard and reaches native open options" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var u: Usage = .{};
-    try std.testing.expectEqual(@as(?f64, null), (try parse(a, &.{"m"}, &u)).silence.mid_seconds);
-    const args = try parse(a, &.{ "m", "--silence-floor-dbfs=-80", "--silence-seconds", "10", "--silence-mid-s", "3", "--silence-mid-min-voiced-s", "1" }, &u);
-    try std.testing.expectEqual(@as(?f64, 3), (try request(a, "m", "drama3", args)).silence.mid_seconds);
-    try std.testing.expectEqual(@as(?f64, 1), (try request(a, "m", "drama3", args)).silence.mid_min_voiced_s);
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--silence-floor-dbfs=-80", "--silence-seconds", "10", "--silence-mid-s", "3" }, &u));
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--silence-floor-dbfs=-80", "--silence-mid-s", "3" }, &u));
-    try std.testing.expectError(error.Usage, parse(a, &.{ "m", "--silence-floor-dbfs=-80", "--silence-seconds", "3", "--silence-mid-s", "3" }, &u));
 }
 
 test "prompt precision: parsing and request forwarding cover defaults, explicit modes and refusals" {

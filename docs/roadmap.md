@@ -10,8 +10,11 @@ This is the single plan for this repository: all current and future work, and th
 - Next slice: Round 3 Step 3 prefill. The `BM=64` 4-SG `i2p_expert_units` tile regressed `+14 ms` and was reverted; keep the two landed attention wins, re-profile, then continue with Step 4 drafter and Step 5 full qualification.
 - Parked (item / cause / retry): `lane/inkling-metal-aot` (A1 G3 honest fail, 1.120x < 1.15x; reference only, no retry); `lane/p3c-prefill` (two inconclusive 1K pairs; suite then three first-pass pairs); `lane/m1-mtp` (negligible gain; re-time few-row verify, then re-sweep); `lane/q2-reasoning-replay` (never ran; ~2 h quiet GPU); `lane/d3-harbour` (wip probe, no bug found; no retry).
 - Rejected/reference, no retry: `lane/b1f-interleave`, `lane/s1-skip-logits`, `lane/e2-prefill-experts2`, `lane/e3-expert-tensorops`, `lane/m1-bf16-prefill`, `lane/p6-prefill-gemm2`, `lane/c0-ground`, `lane/k2-inkling-experts`, `lane/ds1-dspark-drafter`.
-- Worktrees: none. `lane/v4-fixed` was retired on 2026-11-28; its eight commits are patch-equivalent on `main`. No supervisor loops, crons or wakeups remain.
-- `.work/` was deleted on 2026-11-28; nothing on this machine outside `~/models` is needed to resume. Before the first gate, rebuild in order: the pinned Zig (`make check-zig`), the comparator environments (`make -C campaign omlx-setup`, `nanoattention-setup`, and each other comparator's setup target), then `make -C campaign omlx-oracle-capture`. The retired f32 oracle that `campaign/comparators/nanoattention/shootout.py` still reads is gone; restore its producer from `5a32db5eb^:campaign/parity/inkling2-mini/oracle.py` or point the shootout at the oMLX oracle. Hand-written probes, per-lane gate reports and V4 diagnostic logs from `.work/` are on the `archive/hillclimb-scratch` branch.
+- No optimization worktrees were active at the pause. `lane/v4-fixed` was retired on 2026-11-28 after its eight commits landed on `main`. No supervisor loops, crons or wakeups remained.
+- The checkout now serves Inkling 2 Mini text on Apple Metal. Follow the [campaign runbook](../campaign/README.md) to rebuild scratch, verify the candidate, and start the next prefill probe after an explicit resume.
+- Use `581ed5eba` as the immediate pre-cleanup comparison. Keep `75c17da23` as the historical qualified frontier. Run the paired throughput protocol on a quiet M5 Max.
+- Before promoting a new frontier, investigate the two failures reproduced on both the cleanup build and `581ed5eba`: `batched independent cache steps match decode` on the original checkpoint and `fused batch-step and verify kernels keep the unfused kernels' logits, picks and caches` on oQ4e. The [campaign runbook](../campaign/README.md) gives the isolated commands and checkpoint pins.
+- Use `archive/hillclimb-scratch` for the paused probes and logs. The pre-cleanup tree retains the earlier multi-model tooling and raw receipts.
 
 ## Charter
 
@@ -240,18 +243,18 @@ Current items, campaign **M5 Max native inference**, slice Decision 17. Item spe
    all 12 `qualify` + `dev` prompts.
 7. Deferred off the critical path: see **Later**.
 
-Items run on per-model chains, and items whose owned files are disjoint run in parallel:
+The original campaign ran these per-model chains. The active Inkling slice is in **Status**.
 
 - **Flint:** trustworthy measurement (C2, C3) and F2's divergence trace, then a profile at 1K and 4K, then one bounded O-item screened and, if promising, qualified on the promotion matrix and held-out prompts. Any near-cap fixture must reserve reply headroom. F5 speculation branches off after the target path is qualified.
 - **Inkling 2 Mini:** I2's executable native forward path, then I3 minimal serving, then the frozen first-native baseline, then profiling and O-items. I5 branches off after I3.
 - **Comparators:** one runnable strong comparator is the early anchor (F3). The full matrix is needed only before a competitive claim.
 
-The phase headings below group items; they are not barriers. Every item ends on its acceptance command plus the narrowest affected suite, run on the integrated `main`. The full `zig build test test-golden` runs at milestones M1 (after F3), M2 (after I3) and the close.
+The original M1, M2, and close milestones used `zig build test test-golden`. Use the [current qualification commands](../campaign/README.md#qualify-the-candidate) on the integrated Inkling tree.
 
 **Disjoint ownership sets:**
 - `campaign/` (C, Q and H items, plus the F2 and I2 harness files): one writer at a time.
 - Flint: `zig/src/families/flint/`, `zig/src/native/flint.zig`, `zig/kernels/metal/flint/`, `zig/tests/flint/`, `zig/tests/contract/metal_flint*`.
-- Inkling 2 Mini: `zig/src/families/inkling2_loop/` (including its kernels and tests), `zig/src/native/inkling2_loop.zig`, `zig/src/native/inkling2_loop_host.zig`, `zig/build/inkling2_loop.zig`, `campaign/parity/inkling2-mini/`.
+- Inkling 2 Mini: `zig/src/families/inkling2_loop/` (including its kernels and tests), `zig/src/native/inkling2_loop.zig`, `zig/src/native/inkling2_loop_host.zig`, `build.zig`, `campaign/parity/inkling2-mini/`.
 - Shared: `build.zig`, `zig/build/metal_*.zig`, the native registry, `zig/src/core/`, `zig/src/server/` and `zig/kernels/metal/core/`. One registration edit is folded into the item that needs it, and the parent merges these. Any other shared-core change is its own serial item. While it is open, it blocks the other workstream from touching core.
 
 GPU-timed and full-model steps serialize on the GPU lock even when their code lanes run in parallel.
@@ -260,7 +263,7 @@ GPU-timed and full-model steps serialize on the GPU lock even when their code la
 
 ### Goal
 
-State: paused (see Status). Native Flint, then Inkling 2 Mini, inference on this M5 Max (40-core GPU, 48 GiB) inside the owner's 32 GB budget, measured against the strongest reproducible engines. The current slice is Decision 17: 2,000 tok/s unseen-prompt prefill across the curve and 200 tok/s single-stream decode. Tooling and records live in [campaign/](../campaign/README.md).
+The campaign targets native Inkling 2 Mini inference on this M5 Max (40-core GPU, 48 GiB) within the owner's 32 GB budget. Decision 17 sets the targets at 2,000 tok/s unseen-prompt prefill across the curve and 200 tok/s single-stream decode. Follow Status for current work and use the Flint entries below as historical records. Tooling and records live in [campaign/](../campaign/README.md).
 
 ### Decisions
 
@@ -792,20 +795,16 @@ Support performance claims with exact revisions, settings and receipts. State in
 
 ### Acceptance
 
-1. **Native engine.** `zig build native -Dcpu=apple_m1` builds. Flint and Inkling 2 Mini serve text. Qualified defaults are on, with opt-in experimental modes and fallbacks. `zig build test test-golden` adds no red beyond what **Baseline** lists.
-2. **Correctness.** `make -C campaign parity MODEL=flint` and `make -C campaign quality MODEL=… SET=full` meet Decision 10. Inkling's `make -C campaign omlx-oracle-gate` is reported (Decision 16).
-   - Speculation tests pass, including state rollback.
-   - **Failure condition:** any advertised mode whose output differs from its target-distribution contract, or a free-run text comparison standing in for teacher-forced evidence.
-3. **Harness.** `make -C campaign bench …` and `make -C campaign scorecard` regenerate both tables from `campaign/runs/`. `make -C campaign pi-harness` passes for both models.
-4. **Provenance.** `make -C campaign fetch` verifies every pin. `campaign/sources.lock.json` and `host.json` record source SHAs, PR heads, compilers, model revisions, tokenizer and config hashes, quantization metadata and licences. `NOTICE` and `THIRD_PARTY_NOTICES.md` cover any imported code.
-5. **Ledger and report.** `campaign/ledger.md` lists every experiment, including failures. `campaign/report.md` states each target in Decision 12 as met or not met, with its numbers.
-6. **Docs.** `campaign/README.md` says how to build, fetch weights, run, benchmark, verify and resume.
+1. **Native engine.** Build `tensorfold-native` for Apple Metal and verify the Inkling-only capability surface.
+2. **Correctness.** Run the pinned oMLX teacher-forced gate, the checkpoint-backed loop suites, and the served comparison. Drafted greedy output must match plain greedy output, including after rollback and reuse.
+3. **Throughput.** Pair the pre-cleanup and candidate binaries under the same pins and the 32,768-token cap. Report valid quiet-host pairs and their spread. Keep the historical frontier and the cleanup comparison identified by revision.
+4. **Quality and usage.** Run the Inkling text quality and Pi workloads. Keep the per-case exclusions and qualification results.
+5. **Provenance and handoff.** Keep checkpoint, prompt, host, toolchain and comparator pins. Record the disposition of each experiment and the next action in Status.
 
 ### Needs environment
 
-- M1–M4 compatibility of new kernels: an offline compile only, run with `zig build dev-tools`. Running them needs older Macs; the commands are the same `make -C campaign parity MODEL=flint` and `make -C campaign omlx-oracle-gate` on such a machine.
-- Linux and CUDA host CI (`zig build -Dfixed-cpu test-host`) on a Linux host, if the owner wants upstream-style evidence.
-- Comparators that need CUDA, such as vLLM and SGLang: unavailable here, not defeated.
+- Qualified runtime and performance measurements require an Apple Silicon Mac with its Metal SDK. The current performance frontier uses the M5 Max.
+- Runs on M1–M4 require access to those devices. The campaign's M5 results apply to that host and toolchain.
 
 ### Execution boundary and non-goals
 

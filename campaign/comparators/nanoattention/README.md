@@ -1,8 +1,7 @@
 # Inkling 2 Mini: nanoattention comparator
 
 Pinned to [justrach/nanoattention `6f782a8d`](https://github.com/justrach/nanoattention/tree/6f782a8dace846e4e64a5a12cbdf5c0252166199).
-That revision of `main` includes the experimental Inkling engine. This adapter uses its **`nano bench`** CLI;
-the older `server.py` and `run_nano.py` adapter in this directory is for Flint.
+That revision of `main` includes the experimental Inkling engine. This adapter uses its **`nano bench`** CLI.
 
 ## On the M5
 

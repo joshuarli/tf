@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Report files under zig/ that no build root reaches through imports, embeds or includes.
-
-The check is deliberately over-inclusive: anything a build script names is a root, including
-paths inside helpers the current build does not call. It never marks a named file as dead, so
-a clean result means there is no unreferenced source left in the tree.
-"""
+"""Report unreferenced source files under zig/ using literal Zig build paths, imports, embeds and includes."""
 
 import os
 import re
@@ -12,7 +7,8 @@ import sys
 from collections import Counter
 
 ROOT = os.getcwd()
-EXTENSIONS = ('.zig', '.zon', '.metal', '.h', '.c', '.json', '.jinja', '.txt')
+EXTENSIONS = ('.zig', '.zon', '.metal', '.h', '.c', '.cc', '.cpp', '.hpp', '.m', '.mm',
+              '.cu', '.hip', '.cl', '.swift', '.py', '.sh', '.json', '.jinja', '.txt')
 
 
 def tree_files():
@@ -72,7 +68,7 @@ def module_roots(scripts):
     return mods
 
 
-def roots(scripts, all_files):
+def roots(scripts):
     out = set(scripts)
     for path in scripts:
         text = open(path, encoding='utf-8', errors='ignore').read()
@@ -80,10 +76,6 @@ def roots(scripts, all_files):
             out.add(name)
         for name in re.findall(r'"(\.zig-version)"', text):
             out.add(name)
-        # b.path(b.fmt("dir/{s}.ext", ...)) names a family of generated inputs.
-        for prefix in re.findall(r'b\.path\(\s*b\.fmt\("([^"{]+)\{s\}', text):
-            prefix = prefix.rstrip('/')
-            out.update(name for name in all_files if name.startswith(prefix + '/'))
     return out
 
 
@@ -118,7 +110,7 @@ def main():
     os.chdir(ROOT)
     all_files = tree_files()
     scripts = build_scripts()
-    unreachable = sorted(all_files - closure(all_files, roots(scripts, all_files), module_roots(scripts)))
+    unreachable = sorted(all_files - closure(all_files, roots(scripts), module_roots(scripts)))
     print(f'checked {len(all_files)} files; {len(unreachable)} unreachable')
     for path in unreachable:
         print(path)

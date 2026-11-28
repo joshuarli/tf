@@ -1,6 +1,10 @@
-# Frozen baseline
+# Historical foundation baseline
 
-The baseline is TensorFold `fa13df5dd1fdd23ada775510a464c9aa03a39e09` built with Zig 0.17.1. Its worktree overrides only `.zig-version` and `minimum_zig_version` (see Decision 3 in [docs/roadmap.md](../docs/roadmap.md)). `make -C campaign build-baseline` rebuilds it in `.work/wt/baseline`.
+The original multi-model campaign used TensorFold `fa13df5dd1fdd23ada775510a464c9aa03a39e09`
+with Zig 0.17.1. The pre-cleanup tree at `581ed5eba` preserves the commands
+that built it with overrides for `.zig-version` and `minimum_zig_version`.
+The current Inkling cleanup comparison starts from `581ed5eba` itself.
+[Current comparison protocol](README.md#pair-the-cleanup-with-its-baseline)
 
 - `tensorfold-native` sha256: `8c2c8e6f4fd9f2c111d6fba7d89251a32a5afb309cc950ee3ff2d6a50816ac87`
 - Built with `zig build native -Dcpu=apple_m1 -Dversion=1.0.0`, Zig 0.17.1, Xcode 27.2 (27B52), Metal toolchain 27.2.47.0, macOS 27.2 (26B123). [host.json](host.json) has the full host record.

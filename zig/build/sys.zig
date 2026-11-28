@@ -6,8 +6,7 @@ pub fn wire(b: *std.Build) void {
     var seen_steps: std.AutoHashMapUnmanaged(*std.Build.Step, void) = .empty;
     var seen_mods: std.AutoHashMapUnmanaged(*std.Build.Module, void) = .empty;
     var per_target: std.StringHashMapUnmanaged(*std.Build.Module) = .empty;
-    var memory_targets: std.StringHashMapUnmanaged(*std.Build.Module) = .empty;
-    var w: Walk = .{ .b = b, .seen_steps = &seen_steps, .seen_mods = &seen_mods, .per_target = &per_target, .memory_targets = &memory_targets };
+    var w: Walk = .{ .b = b, .seen_steps = &seen_steps, .seen_mods = &seen_mods, .per_target = &per_target };
     for (b.top_level_steps.values()) |top| w.step(&top.step);
 }
 
@@ -16,8 +15,6 @@ const Walk = struct {
     seen_steps: *std.AutoHashMapUnmanaged(*std.Build.Step, void),
     seen_mods: *std.AutoHashMapUnmanaged(*std.Build.Module, void),
     per_target: *std.StringHashMapUnmanaged(*std.Build.Module),
-
-    memory_targets: *std.StringHashMapUnmanaged(*std.Build.Module),
 
     fn step(w: *Walk, s: *std.Build.Step) void {
         if ((w.seen_steps.getOrPut(w.b.allocator, s) catch @panic("OOM")).found_existing) return;
@@ -33,13 +30,6 @@ const Walk = struct {
             m.addImport("sys", w.sys(target));
         // no per-module wiring beyond `sys`
         for (m.import_table.values()) |dep| w.module(dep, target);
-    }
-
-    fn memory(w: *Walk, target: std.Build.ResolvedTarget) *std.Build.Module {
-        const key = target.result.zigTriple(w.b.allocator) catch @panic("OOM");
-        const slot = w.memory_targets.getOrPut(w.b.allocator, key) catch @panic("OOM");
-        if (!slot.found_existing) slot.value_ptr.* = w.b.createModule(.{ .root_source_file = w.b.path("zig/src/families/flashnext/load_memory.zig"), .target = target });
-        return slot.value_ptr.*;
     }
 
     fn sys(w: *Walk, target: std.Build.ResolvedTarget) *std.Build.Module {

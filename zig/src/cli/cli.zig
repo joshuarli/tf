@@ -13,7 +13,7 @@ pub const onDisk = models.onDisk;
 
 const usage =
     \\usage: tensorfold models [--all] [--json]
-    \\       tensorfold info MODEL [--context N] [--parallel N|auto]
+    \\       tensorfold info MODEL
     \\       tensorfold rm REPO[@REVISION] [--yes] [--dry-run]
     \\       tensorfold pull REPO[@REVISION]
     \\       tensorfold pull REPO[@REVISION] --exlr8 PROFILE --node R/N --dir DIR
@@ -106,12 +106,11 @@ pub fn main(init: std.process.Init, argv: []const [:0]const u8) !u8 {
         };
         return lora_merge.run(init.gpa, init.io, &out.interface, &err.interface, m.dense, m.adapter, m.dest, m.shipped);
     }
-    const start = if (args.len >= 2) info.parseStart(args[2..]) else null;
-    if (start == null) {
+    if (args.len != 2) {
         try err.interface.writeAll(usage);
         return 2;
     }
-    return info.runStart(a, init.io, &out.interface, env, null, args[1], start.?);
+    return info.run(a, init.io, &out.interface, env, null, args[1]);
 }
 
 test "wants only the checkpoint subcommands" {

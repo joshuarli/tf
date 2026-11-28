@@ -2,6 +2,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const server_build = @import("zig/build/server.zig");
+const grammar_build = @import("zig/build/grammar.zig");
 
 comptime {
     const required = std.mem.trim(u8, @embedFile(".zig-version"), "\r\n");
@@ -13,6 +14,13 @@ fn module(b: *std.Build, target: std.Build.ResolvedTarget, root: []const u8, opt
     return b.createModule(.{ .root_source_file = b.path(root), .target = target, .optimize = optimize, .link_libc = true });
 }
 
+fn gpuRun(b: *std.Build, root: *std.Build.Module, filters: []const []const u8) *std.Build.Step.Run {
+    const run = b.addRunArtifact(b.addTest(.{ .root_module = root, .filters = filters }));
+    run.has_side_effects = true;
+    run.step.max_rss = 26_000_000_000;
+    return run;
+}
+
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.option(std.builtin.OptimizeMode, "optimize", "debug, safe, fast or small (default fast)") orelse .fast;
@@ -20,7 +28,6 @@ pub fn build(b: *std.Build) void {
     const manifest = @import("build.zig.zon");
     const options = b.addOptions();
     options.addOption([]const u8, "version", version orelse manifest.version);
-    options.addOption(bool, "is_release", version != null);
     options.addOption(bool, "slide_test_hooks", false);
 
     const profile = b.createModule(.{ .root_source_file = b.path("zig/src/core/profile.zig"), .target = target, .optimize = optimize, .link_libc = true });
@@ -41,7 +48,6 @@ pub fn build(b: *std.Build) void {
     api.addImport("profile", profile);
     const checkpoint_config = module(b, target, "zig/src/core/checkpoint_config.zig", optimize);
     const bf16_round = b.createModule(.{ .root_source_file = b.path("zig/src/core/bf16_round.zig"), .target = target, .optimize = optimize });
-    const flashnext_memory = module(b, target, "zig/src/families/flashnext/load_memory.zig", optimize);
     const save_guard = module(b, target, "zig/src/core/save_guard.zig", optimize);
     const living = module(b, target, "zig/src/living/living.zig", optimize);
     const engine = module(b, target, "zig/src/tensorfold.zig", optimize);
@@ -70,7 +76,6 @@ pub fn build(b: *std.Build) void {
     cli.addImport("core", engine);
     cli.addImport("checkpoint_config", checkpoint_config);
     cli.addImport("exlr8", exlr8);
-    cli.addImport("flashnext_memory", flashnext_memory);
 
     const exe = b.addExecutable(.{
         .name = "tensorfold-native",
@@ -98,6 +103,48 @@ pub fn build(b: *std.Build) void {
     const native = b.step("native", "tensorfold-native serving Inkling 2 Mini over Metal into zig-out/native/bin");
     if (unsupported) |fail| native.dependOn(&fail.step);
     native.dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = .{ .custom = "native/bin" } } }).step);
+    inline for (.{ "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md" }) |path| {
+        native.dependOn(&b.addInstallFile(b.path(path), "native/" ++ path).step);
+    }
+    native.dependOn(&b.addInstallDirectory(.{
+        .source_dir = b.path("LICENSES"),
+        .install_dir = .prefix,
+        .install_subdir = "native/LICENSES",
+    }).step);
+
+    const grammar = b.step("grammar", "Build the optional structured-output library from pinned xgrammar sources");
+    const xgrammar = b.option([]const u8, "xgrammar", "xgrammar " ++ grammar_build.pinned ++ " checkout with submodules");
+    if (unsupported) |fail| {
+        grammar.dependOn(&fail.step);
+    } else if (xgrammar) |dir| {
+        if (grammar_build.library(b, target, dir)) |lib| {
+            grammar.dependOn(&b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = "native/lib" } } }).step);
+            const checkout: std.Build.LazyPath = .{ .cwd_relative = dir };
+            grammar.dependOn(&b.addInstallFile(checkout.path(b, "LICENSE"), "native/LICENSES/xgrammar-Apache-2.0.txt").step);
+            grammar.dependOn(&b.addInstallFile(checkout.path(b, "NOTICE"), "native/LICENSES/xgrammar-NOTICE.txt").step);
+            grammar.dependOn(&b.addInstallFile(checkout.path(b, "3rdparty/dlpack/LICENSE"), "native/LICENSES/dlpack-Apache-2.0.txt").step);
+        } else {
+            grammar.dependOn(&b.addFail("Expected an xgrammar " ++ grammar_build.pinned ++ " checkout").step);
+        }
+    } else {
+        grammar.dependOn(&b.addFail("zig build grammar needs -Dxgrammar=DIR: " ++ grammar_build.clone).step);
+    }
+
+    const runner = module(b, target, "zig/src/families/inkling2_loop/run.zig", optimize);
+    runner.addImport("metal", metal);
+    runner.addImport("tensorfold", engine);
+    runner.addImport("tokenizer", tokenizer);
+    const runner_exe = b.addExecutable(.{ .name = "tf-inkling2-loop-run", .root_module = runner });
+    const runner_step = b.step("tf-inkling2-loop-run", "Capture Inkling 2 Mini logits and profile Metal inference");
+    if (unsupported) |fail| runner_step.dependOn(&fail.step);
+    runner_step.dependOn(&b.addInstallArtifact(runner_exe, .{}).step);
+
+    const comparison = module(b, target, "zig/src/families/inkling2_loop/compare_run.zig", optimize);
+    comparison.addImport("tensorfold", engine);
+    const comparison_exe = b.addExecutable(.{ .name = "native-compare", .root_module = comparison });
+    const comparison_step = b.step("tf-inkling2-compare", "Build the raw-token Inkling Metal comparator");
+    if (unsupported) |fail| comparison_step.dependOn(&fail.step);
+    comparison_step.dependOn(&b.addInstallArtifact(comparison_exe, .{}).step);
 
     const test_step = b.step("test", "Inkling 2 Mini host, scheduler, served and Metal kernel checks");
     if (unsupported) |fail| test_step.dependOn(&fail.step);
@@ -112,11 +159,13 @@ pub fn build(b: *std.Build) void {
     host.addImport("core", module(b, target, "zig/src/core/root.zig", .Debug));
     const host_run = b.addRunArtifact(b.addTest(.{ .root_module = host }));
     host_run.has_side_effects = true;
-    b.step("test-inkling2-loop-host", "Inkling 2 Mini's config, tokenizer, template and refusals").dependOn(&host_run.step);
+    const host_step = b.step("test-inkling2-loop-host", "Inkling 2 Mini's config, tokenizer, template and refusals");
+    host_step.dependOn(&host_run.step);
     test_step.dependOn(&host_run.step);
     const prefix = module(b, target, "zig/src/native/inkling2_loop_prefix.zig", .Debug);
     const prefix_run = b.addRunArtifact(b.addTest(.{ .root_module = prefix }));
     b.step("test-inkling2-loop-prefix", "Inkling 2 Mini's retained-state prefix rule").dependOn(&prefix_run.step);
+    host_step.dependOn(&prefix_run.step);
     test_step.dependOn(&prefix_run.step);
 
     const gpu_memory = b.createModule(.{ .root_source_file = b.path("zig/src/gpu_memory.zig"), .target = target, .optimize = .Debug });
@@ -127,7 +176,7 @@ pub fn build(b: *std.Build) void {
     const family = b.createModule(.{
         .root_source_file = b.path("zig/src/families/inkling2_loop/family.zig"),
         .target = target,
-        .optimize = .Debug,
+        .optimize = optimize,
         .link_libc = true,
         .imports = &.{
             .{ .name = "metal", .module = metal },
@@ -138,7 +187,7 @@ pub fn build(b: *std.Build) void {
     const family_host = b.createModule(.{
         .root_source_file = b.path("zig/src/native/inkling2_loop_host.zig"),
         .target = target,
-        .optimize = .Debug,
+        .optimize = optimize,
         .link_libc = true,
         .imports = &.{ .{ .name = "metal", .module = metal }, .{ .name = "engine_api", .module = api }, .{ .name = "tensorfold", .module = engine } },
     });
@@ -148,14 +197,14 @@ pub fn build(b: *std.Build) void {
     const served = b.createModule(.{
         .root_source_file = b.path("zig/src/native/inkling2_loop_spec_test.zig"),
         .target = target,
-        .optimize = .Debug,
+        .optimize = optimize,
         .link_libc = true,
         .imports = &.{ .{ .name = "metal", .module = metal }, .{ .name = "engine_api", .module = api }, .{ .name = "tensorfold", .module = engine }, .{ .name = "inkling_prompts", .module = prompts } },
     });
     const prefix_check = b.createModule(.{
         .root_source_file = b.path("zig/src/native/inkling2_loop_prefix_check.zig"),
         .target = target,
-        .optimize = .Debug,
+        .optimize = optimize,
         .link_libc = true,
         .imports = &.{ .{ .name = "metal", .module = metal }, .{ .name = "inkling", .module = family } },
     });
@@ -172,22 +221,44 @@ pub fn build(b: *std.Build) void {
     lint.dependOn(&b.addTest(.{ .root_module = family_host }).step);
     lint.dependOn(&b.addTest(.{ .root_module = served }).step);
     lint.dependOn(&b.addTest(.{ .root_module = prefix_check }).step);
+    const gpu_step = b.step("test-inkling2-loop", "Run Inkling Metal kernels, checkpoint and served checks");
+    if (unsupported) |fail| gpu_step.dependOn(&fail.step);
     for (kernel_tests) |t| {
         const m = b.createModule(.{
             .root_source_file = b.path(t.root),
             .target = target,
-            .optimize = .Debug,
+            .optimize = if (std.mem.eql(u8, t.name, "test-inkling2-loop-dense")) .Debug else optimize,
             .link_libc = true,
             .imports = &.{ .{ .name = "metal", .module = metal }, .{ .name = "core", .module = readers }, .{ .name = "inkling2_config", .module = family_config }, .{ .name = "tensorfold", .module = engine } },
         });
         lint.dependOn(&b.addTest(.{ .root_module = m }).step);
         const step = b.step(t.name, t.root);
-        step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
-        test_step.dependOn(step);
+        step.dependOn(&gpuRun(b, m, &.{}).step);
+        gpu_step.dependOn(step);
     }
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = family })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = family_host, .filters = &.{"inkling scheduler:"} })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = served, .filters = &.{ "inkling served speculation:", "the registry's open", "the drafter comes from", "drafter bits", "copy drafts", "prefix reuse defaults", "a bad INKLING_LOAD_LIMIT_GB", "inkling host:" } })).step);
+    gpu_step.dependOn(&gpuRun(b, family, &.{}).step);
+    const scheduler = b.addRunArtifact(b.addTest(.{ .root_module = family_host, .filters = &.{"inkling scheduler:"} }));
+    host_step.dependOn(&scheduler.step);
+    test_step.dependOn(&scheduler.step);
+    const served_step = b.step("test-inkling2-loop-served", "Verify speculative replies and retained state in the served Inkling engine");
+    served_step.dependOn(&gpuRun(b, served, &.{ "inkling served speculation:", "the registry's open", "the drafter comes from", "drafter bits", "copy drafts", "prefix reuse defaults", "a bad INKLING_LOAD_LIMIT_GB", "inkling host:" }).step);
+    gpu_step.dependOn(served_step);
+    test_step.dependOn(gpu_step);
+    if (b.option([]const u8, "inkling-filter", "Select Inkling Metal family tests by name")) |filter| {
+        const step = b.step("test-inkling2-loop-filtered", "Run the selected Inkling Metal family tests");
+        const runner_files = b.addWriteFiles();
+        const filtered_runner = runner_files.addCopyFile(b.path("zig/filtered_test_runner.zig"), "filtered_test_runner.zig");
+        _ = runner_files.addCopyFile(std.Build.LazyPath.zig_lib.path(b, "compiler/test_runner.zig"), "default_runner.zig");
+        _ = runner_files.add("test_filter.zig", b.fmt("pub const text = \"{f}\";\n", .{std.zig.fmtString(filter)}));
+        const run = b.addRunArtifact(b.addTest(.{
+            .root_module = family,
+            .filters = &.{filter},
+            .test_runner = .{ .path = filtered_runner, .mode = .server },
+        }));
+        run.has_side_effects = true;
+        run.step.max_rss = 26_000_000_000;
+        step.dependOn(&run.step);
+    }
     b.step("tf-inkling2-prefix-check", "Compare retained state to identical replay and full prefill").dependOn(&b.addInstallArtifact(b.addExecutable(.{ .name = "tf-inkling2-prefix-check", .root_module = prefix_check }), .{}).step);
 
     @import("zig/build/sys.zig").wire(b);

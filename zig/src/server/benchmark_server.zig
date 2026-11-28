@@ -48,12 +48,8 @@ pub fn startupTimeout(weight_bytes: u64) f64 {
     return @min(3600, @ceil(600 + 6 * @max(0, gb - 20)));
 }
 
-/// This build's serve backend: ``--backend``'s native values without ``auto`` (mlx on macOS, cuda or rocm on Linux).
 pub fn buildBackend() []const u8 {
-    for (cli.flags) |f| if (std.mem.eql(u8, f.name, "--backend")) for (f.native_values.?) |v| {
-        if (!std.mem.eql(u8, v, "auto")) return v;
-    };
-    return "auto";
+    return cli.metal_backend;
 }
 
 /// The child's command line: loopback, a free port, one request at a time, no prompt reuse, no snapshots.

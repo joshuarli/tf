@@ -6,13 +6,11 @@ with links to their pull requests and to their files at the `v0.6.6` tag. The Py
 still installs from it.
 
 Upstream projects whose code TensorFold adapts are named in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-Everyone who sent a pull request, a measurement or a bug report is listed under Contributors in the
-[README](../README.md#contributors).
+This page also preserves credits for earlier TensorFold engines and platforms.
 
 ## The server and its API
 
-The native server is one server for Metal and CUDA. Its request handling follows the Python server's, so these
-contributions are in it.
+The native Inkling server runs on Apple Metal and carries forward request handling from the Python server.
 
 - @kky42 wrote the Anthropic Messages API in [#223](https://github.com/ashhart/TensorFold/pull/223)
   ([anthropic_translate.py](https://github.com/ashhart/TensorFold/blob/v0.6.6/src/tensorfold/server/anthropic_translate.py),

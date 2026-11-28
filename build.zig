@@ -43,12 +43,6 @@ pub fn build(b: *std.Build) void {
     const bf16_round = b.createModule(.{ .root_source_file = b.path("zig/src/core/bf16_round.zig"), .target = target, .optimize = optimize });
     const flashnext_memory = module(b, target, "zig/src/families/flashnext/load_memory.zig", optimize);
     const save_guard = module(b, target, "zig/src/core/save_guard.zig", optimize);
-    const draft_ids = blk: {
-        const wf = b.addWriteFiles();
-        _ = wf.addCopyFile(b.path("zig/src/families/nemotron/draft_ids.txt"), "draft_ids.txt");
-        const src = wf.add("draft_ids.zig", "pub const text = @embedFile(\"draft_ids.txt\");\n");
-        break :blk b.createModule(.{ .root_source_file = src });
-    };
     const living = module(b, target, "zig/src/living/living.zig", optimize);
     const engine = module(b, target, "zig/src/tensorfold.zig", optimize);
     const exlr8 = @import("zig/build/exlr8.zig").coreAlias(b, target, optimize, engine);
@@ -59,7 +53,6 @@ pub fn build(b: *std.Build) void {
     engine.addImport("checkpoint_config", checkpoint_config);
     engine.addImport("save_guard", save_guard);
     engine.addImport("kernel_sources", sources);
-    engine.addImport("nemotron_draft_ids", draft_ids);
     engine.addImport("lanes", lanes);
     engine.addImport("living", living);
     engine.addImport("engram_hash_core", module(b, target, "zig/src/families/deepseek_v41/engram_hash.zig", optimize));

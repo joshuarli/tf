@@ -1,4 +1,4 @@
-.PHONY: native test lint
+.PHONY: native test lint dead-code
 
 native:
 	zig build native
@@ -8,3 +8,6 @@ test:
 
 lint:
 	zig build lint
+
+dead-code:
+	python3 tools/zig/unreachable_files.py

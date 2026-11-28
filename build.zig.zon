@@ -9,6 +9,7 @@
         "build.zig.zon",
         ".zig-version",
         "zig",
+        "tools",
         "docs",
     },
 }

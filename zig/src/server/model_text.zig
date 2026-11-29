@@ -90,10 +90,6 @@ pub const Rendered = struct {
             }
             return out.toOwnedSlice(a);
         }
-        if (t.vtable.format == .kimi and r.text.len > 0) {
-            problem.* = "Kimi chat requires its release segment boundaries";
-            return error.Template;
-        }
         return t.encodeMasked(a, r.text, r.spans, problem);
     }
 
@@ -144,14 +140,12 @@ pub const Rendered = struct {
 };
 
 pub const Text = struct {
-    native_deepseek: bool = false,
     /// The chat template renders ``defer_loading`` and ``tool_reference`` itself (deferred_tools.zig).
     deferred_native: bool = false,
     ctx: *anyopaque,
     vtable: *const VTable,
 
     pub const VTable = struct {
-        format: enum { template, kimi } = .template,
         /// Ids of ``text``, special-token text included as its token; ``add_special`` adds what the tokenizer prepends.
         encode: *const fn (ctx: *anyopaque, a: Allocator, text: []const u8, add_special: bool) Error![]u32,
         /// UTF-8 of ``ids`` with special tokens; bytes ending mid-character decode as U+FFFD, as Python's replace does.

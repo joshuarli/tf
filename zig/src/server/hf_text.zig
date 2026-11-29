@@ -4,9 +4,6 @@ const tokenizer = @import("tokenizer");
 const template = @import("template");
 const json = @import("json");
 const model_text = @import("model_text.zig");
-const KimiText = @import("kimi_text.zig").KimiText;
-const dsv41_chat = @import("dsv41_chat");
-const dsv41 = if (@hasDecl(dsv41_chat, "template")) dsv41_chat.template else dsv41_chat;
 const Value = json.Value;
 const Allocator = std.mem.Allocator;
 const files = @import("hf_text_files.zig");
@@ -24,21 +21,12 @@ pub fn glmClearThinking(value: ?[]const u8) ?bool {
     return if (std.mem.eql(u8, v, "1")) true else null;
 }
 
-/// ``TF_DSV41_SCHEMA_PROMPT``: named on/off forms; unset keeps the published engine's schema inclusion.
-pub fn schemaPrompt(value: ?[]const u8) !bool {
-    return @import("sys").environment.value(bool, "TF_DSV41_SCHEMA_PROMPT", value, true);
-}
-
 pub const HfText = struct {
     gpa: Allocator,
     arena: std.heap.ArenaAllocator,
     tok: tokenizer.Tokenizer,
-    native_kimi: ?*KimiText = null,
     source: []const u8 = "",
-    native_deepseek: bool = false,
-    schema_prompt: bool = true, // TF_DSV41_SCHEMA_PROMPT: response_format's schema as the encoder's ``## Response Format``
     overridden: bool = false, // the chat template is --chat-template's file
-    unread_template: bool = false, // a native DeepSeek checkpoint's own Jinja, which its encoder replaces
     clear_thinking: ?bool = null, // GLM-5.3's, given to its template on every render (``glmClearThinking``)
     tool_source: []const u8 = "",
     compiled: ?template.Compiled = null,
@@ -55,21 +43,6 @@ pub const HfText = struct {
         t.* = .{ .gpa = gpa, .arena = .init(gpa), .tok = undefined };
         errdefer t.arena.deinit();
         const a = t.arena.allocator();
-        const probe = readJson(io, a, dir, "config.json");
-        if (probe == .object) if (probe.object.get("model_type")) |kind| if (kind == .string and
-            (std.mem.eql(u8, kind.string, "kimi_k3") or std.mem.eql(u8, kind.string, "kimi_k31")))
-        {
-            if (template_override != null) {
-                problem.* = "Kimi uses the release XTML renderer; --chat-template is unsupported";
-                return error.Load;
-            }
-            t.native_kimi = KimiText.load(gpa, io, dir) catch |err| {
-                if (err == error.OutOfMemory) return err;
-                problem.* = try std.fmt.allocPrint(pa, "cannot load Kimi tiktoken/XTML assets ({s})", .{@errorName(err)});
-                return error.Load;
-            };
-            return t;
-        };
         var read: []const u8 = dir;
         t.tok = openTokenizer(io, a, gpa, dir, &read) catch |e| {
             problem.* = try std.fmt.allocPrint(pa, "cannot read {s}/tokenizer.json ({s})", .{ read, @errorName(e) });
@@ -100,8 +73,6 @@ pub const HfText = struct {
             return error.Load;
         };
         if (model_config == .object) if (model_config.object.get("model_type")) |kind| {
-            t.native_deepseek = template_override == null and kind == .string and
-                (std.mem.eql(u8, kind.string, "deepseek_v4") or std.mem.eql(u8, kind.string, "deepseek_v41"));
             if (kind == .string and std.mem.eql(u8, kind.string, "glm5_next")) {
                 const value = if (std.c.getenv(clear_thinking_env)) |v| std.mem.span(v) else null;
                 t.clear_thinking = glmClearThinking(value) orelse {
@@ -117,14 +88,6 @@ pub const HfText = struct {
             };
             t.overridden = true;
         } else try t.readTemplates(io, a, dir, config);
-        if (template_override == null) t.source = @import("hf_text_parse.zig").builtIn(model_config, t.source) orelse t.source;
-        // DeepSeek-V4.x releases ship encoding.py, not Jinja: a checkpoint's Jinja is a third party's (--chat-template)
-        if (t.native_deepseek) {
-            t.unread_template = t.source.len > 0 or t.tool_source.len > 0;
-            t.source = "";
-            t.tool_source = "";
-            t.schema_prompt = try schemaPrompt(if (std.c.getenv("TF_DSV41_SCHEMA_PROMPT")) |v| std.mem.span(v) else null);
-        }
         t.specials = try specialsOf(a, config);
         t.eos = t.eosIds(a, model_config, generation, config, t.tok.id_to_token.tokens.items.len) catch |e| {
             if (e == error.OutOfMemory) return e;
@@ -147,7 +110,7 @@ pub const HfText = struct {
     pub fn deinit(t: *HfText) void {
         if (t.compiled) |*c| c.deinit();
         if (t.tool_compiled) |*c| c.deinit();
-        if (t.native_kimi) |kimi| kimi.deinit() else t.tok.deinit();
+        t.tok.deinit();
         t.arena.deinit();
         t.gpa.destroy(t);
     }
@@ -257,8 +220,7 @@ pub const HfText = struct {
     }
 
     pub fn text(t: *HfText) model_text.Text {
-        if (t.native_kimi) |kimi| return kimi.text();
-        return .{ .native_deepseek = t.native_deepseek and t.compiled == null, .deferred_native = @import("deferred_tools.zig").native(if (t.tool_source.len > 0) t.tool_source else t.source), .ctx = t, .vtable = &.{
+        return .{ .deferred_native = @import("deferred_tools.zig").native(if (t.tool_source.len > 0) t.tool_source else t.source), .ctx = t, .vtable = &.{
             .encode = encodeFn,
             .decode = decodeFn,
             .token_id = tokenIdFn,
@@ -276,7 +238,7 @@ pub const HfText = struct {
     }
 
     pub fn identity(t: *const HfText, a: Allocator) Allocator.Error![32]u8 {
-        return if (t.native_kimi) |kimi| kimi.identity() else tokenizer.identity(&t.tok, a);
+        return tokenizer.identity(&t.tok, a);
     }
 
     fn specialFn(ctx: *anyopaque, id: u32) bool {
@@ -344,55 +306,18 @@ pub const HfText = struct {
 
     fn sourceFn(ctx: *anyopaque) []const u8 {
         const t = self(ctx);
-        const source = if (t.native_deepseek and t.compiled == null) "enable_thinking thinking_mode reasoning_effort [\"none\", \"minimal\", \"low\", \"medium\", \"high\", \"xhigh\", \"max\"] " ++ dsv41.BOS ++ dsv41.USER ++ dsv41.ASSISTANT ++ dsv41.CALLS_OPEN else t.source;
-        return if (t.tool_source.len > 0) std.mem.concat(t.arena.allocator(), u8, &.{ source, " ", t.tool_source }) catch source else source;
+        return if (t.tool_source.len > 0) std.mem.concat(t.arena.allocator(), u8, &.{ t.source, " ", t.tool_source }) catch t.source else t.source;
     }
 
     /// What renders chat, for the start-up line: an operator sees when a checkpoint's own Jinja goes unused.
     pub fn renderer(t: *const HfText) []const u8 {
-        if (t.native_deepseek) return if (t.unread_template) "the DeepSeek-V4.x encoder (encoding.py); the checkpoint's own chat template is not used, --chat-template FILE uses it" else "the DeepSeek-V4.x encoder (encoding.py)";
         if (t.overridden) return "the --chat-template file";
         return if (t.source.len > 0 or t.tool_source.len > 0) "the checkpoint's" else "none: chat requests are refused, completion prompts are served";
-    }
-
-    fn renderDeepseek(t: *HfText, a: Allocator, messages: Value, options: model_text.RenderOptions, problem: *[]const u8) model_text.Error!model_text.Rendered {
-        var opts: dsv41.Options = .{ .thinking = options.enable_thinking, .add_generation_prompt = options.add_generation_prompt };
-        if (options.images) opts.image = .{ .text = imageMarker }; // the image token, expanded by images.zig
-        if (t.schema_prompt) if (options.response_format) |rf| {
-            opts.response_format = try @import("deepseek_schema.zig").schemaFor(a, rf);
-        };
-        if (options.tools) |tools| {
-            if (tools != .array) {
-                problem.* = "tools must be a list";
-                return error.Template;
-            }
-            opts.tools = tools.array;
-        }
-        if (options.reasoning_effort) |effort| {
-            const budget = dsv41.effortOf(effort) orelse {
-                problem.* = "reasoning_effort must be 1-100 or low / medium / high / max";
-                return error.Template;
-            };
-            opts.thinking = options.enable_thinking and budget != null;
-            opts.budget = budget orelse dsv41.default_budget;
-        }
-        var diag: dsv41.Problem = .{};
-        const out = dsv41.renderProvenance(a, messages, opts, &diag) catch |err| {
-            if (err == error.OutOfMemory) return error.OutOfMemory;
-            problem.* = diag.message;
-            return error.Template;
-        };
-        return .{ .text = out.text, .spans = out.spans };
-    }
-
-    fn imageMarker(_: ?*anyopaque, _: Value) []const u8 {
-        return dsv41.IMAGE;
     }
 
     fn renderFn(ctx: *anyopaque, a: Allocator, messages: Value, options: model_text.RenderOptions, problem: *[]const u8) model_text.Error!model_text.Rendered {
         const t = self(ctx);
         const compiled = if (options.tools != null and t.tool_compiled != null) &t.tool_compiled.? else if (t.compiled) |*c| c else {
-            if (t.native_deepseek) return t.renderDeepseek(a, messages, options, problem);
             problem.* = "this checkpoint has no chat template: send a completion prompt instead";
             return error.Template;
         };
@@ -566,6 +491,4 @@ test "chat_template_kwargs.clear_thinking: a bool, null as unset, anything else 
 test {
     _ = @import("hf_eos_test.zig");
     _ = @import("hf_text_regex_test.zig");
-    _ = @import("dory_chat_test.zig");
-    _ = @import("deepseek_chat_test.zig");
 }

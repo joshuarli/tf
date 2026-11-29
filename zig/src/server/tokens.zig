@@ -4,7 +4,6 @@ const json = @import("json");
 const errors = @import("errors.zig");
 const fields = @import("fields.zig");
 const messages = @import("messages.zig");
-const images = @import("images.zig");
 const prompt = @import("prompt.zig");
 const tool_specs = @import("tool_specs.zig");
 const routes = @import("routes.zig");
@@ -42,7 +41,6 @@ fn messageIds(srv: *Server, cx: *Cx, body: Value) errors.Refused![]const u32 {
         else => |x| return x,
     };
     // media expanded as the chat route expands them: each image's tokens, each video's frame groups
-    if (try images.expand(srv.info.vision, if (srv.config.vision_urls) images.Fetch.network(srv.io) else null, srv.text, cx, msgs, ids, 0)) |x| return x.ids;
     return ids;
 }
 

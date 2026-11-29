@@ -4,7 +4,6 @@ const json = @import("json");
 const chat = @import("chat.zig");
 const tool_parse = @import("tool_parse.zig");
 const tool_stream = @import("tool_stream.zig");
-const cortheon = @import("cortheon/cortheon.zig");
 const log = @import("log.zig");
 const Allocator = std.mem.Allocator;
 const Value = json.Value;
@@ -14,7 +13,7 @@ pub fn attach(r: anytype, reply: *chat.Reply) Allocator.Error!?[]Value {
     if (tools.len == 0) return null;
     if (reply.native_tool_format) {
         const found = reply.native_calls;
-        const calls = (if (r.turn != null) cortheon.clientCalls(found) else found) orelse return null;
+        const calls = found orelse return null;
         reply.content = try r.plan.policy.parsedContent(r.a, reply.content);
         reply.finish_reason = "tool_calls";
         reply.tool_calls_streamed = false;
@@ -30,7 +29,7 @@ pub fn attach(r: anytype, reply: *chat.Reply) Allocator.Error!?[]Value {
     const cut = if (!r.plan.policy.single and std.mem.eql(u8, reply.finish_reason, "length")) try tool_stream.cutCalls(r.a, reply.content, tools) else null;
     if (cut != null) reply.content = try @import("reply_text.zig").cutProse(r.a, reply.content);
     const found = cut orelse parsed.calls;
-    const calls = (if (r.turn != null) cortheon.clientCalls(found) else found) orelse {
+    const calls = found orelse {
         if (r.plan.policy.single or parsed.calls != null) reply.content = try r.plan.policy.parsedContent(r.a, parsed.content);
         return null;
     };

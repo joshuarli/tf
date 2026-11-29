@@ -61,7 +61,6 @@ pub fn build(b: *std.Build) void {
     engine.addImport("kernel_sources", sources);
     engine.addImport("lanes", lanes);
     engine.addImport("living", living);
-    engine.addImport("engram_hash_core", module(b, target, "zig/src/families/deepseek_v41/engram_hash.zig", optimize));
     engine.addImport("inkling2_config", module(b, target, "zig/src/families/inkling2/config.zig", optimize));
     _ = @import("zig/build/qwen27.zig").engineModules(b, target, metal, sources, engine);
     const engines = module(b, target, "zig/src/native/metal.zig", optimize);

@@ -5,8 +5,6 @@ const json = @import("json");
 const errors = @import("errors.zig");
 const prompt = @import("prompt.zig");
 const tool_specs = @import("tool_specs.zig");
-const lfm2 = @import("tool_grammar_lfm2.zig");
-const deepseek = @import("tool_grammar_deepseek.zig");
 const max_text = @import("grammar.zig").max_text;
 const Server = @import("server.zig").Server;
 const Value = json.Value;
@@ -27,7 +25,6 @@ const value_blanks = 32;
 
 /// The style of `rendered`, a turn that calls `probe` with {key: "v"}; null: markup this grammar does not write.
 pub fn style(rendered: []const u8) ?Style {
-    if (deepseek.isStyle(rendered, probe, key)) return .deepseek;
     if (std.mem.indexOf(u8, rendered, "<|tool_call>call:" ++ probe ++ "{") != null) return .gemma;
     if (std.mem.indexOf(u8, rendered, mm ++ "<invoke name=\"" ++ probe ++ "\">") != null) return .minimax;
     const at = std.mem.lastIndexOf(u8, rendered, "<tool_call>") orelse return null;
@@ -45,11 +42,10 @@ const mm = "]<]minimax[>[";
 pub fn structure(srv: *Server, cx: *Cx, tools: []const Value, parallel: bool, thinking: bool) errors.Refused!api.Structure {
     const rendered = try probed(srv, cx);
     const s = style(rendered) orelse .json; // unrecognized markup uses the canonical call form the parser accepts
-    const markup = lfm2.isStyle(rendered, probe, key);
     // measured for one call: parallel calls repeat that call's rule, and the limit counts each tool once
-    const once = if (markup) try lfmBuild(cx, tools, false) else try build(cx.a, s, tools, false);
+    const once = try build(cx.a, s, tools, false);
     try fits(cx, once);
-    const text = if (!parallel) once else if (markup) try lfmBuild(cx, tools, true) else try build(cx.a, s, tools, true);
+    const text = if (!parallel) once else try build(cx.a, s, tools, true);
     const reason = try std.fmt.allocPrint(cx.a, "tool_choice \"required\" or a named function on backend '{s}'", .{srv.backendName()});
     var st = try srv.compiledStructure(cx, .structural_tag, text, reason, thinking);
     // The structure names the request's field; the sentence above words the 400.
@@ -57,10 +53,9 @@ pub fn structure(srv: *Server, cx: *Cx, tools: []const Value, parallel: bool, th
     return st;
 }
 
-/// An auto reply's grammar: free text or calls, strict tools' arguments in their schema; null for LFM2's markup.
+/// An auto reply's grammar: free text or calls, strict tools' arguments in their schema.
 pub fn optionalStructure(srv: *Server, cx: *Cx, tools: []const Value, all: bool, parallel: bool, thinking: bool) errors.Refused!?api.Structure {
     const rendered = try probed(srv, cx);
-    if (lfm2.isStyle(rendered, probe, key)) return null; // its call list is one grammar rule, not a tag a trigger opens
     const s = style(rendered) orelse .json;
     const once = try optional(cx.a, s, tools, all, false);
     try fits(cx, once);
@@ -79,13 +74,6 @@ fn probed(srv: *Server, cx: *Cx) errors.Refused![]const u8 {
     return if (prompt.renderIds(srv, &scratch, probe_turn, &.{}, false, null, false)) |ids| try srv.text.decode(cx.a, ids) else |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Refused => "",
-    };
-}
-
-fn lfmBuild(cx: *Cx, tools: []const Value, parallel: bool) errors.Refused![]const u8 {
-    return lfm2.build(cx.a, tools, parallel) catch |err| switch (err) {
-        error.OutOfMemory => error.OutOfMemory,
-        error.InvalidSchema => cx.fail(.request, "tools: LFM2 cannot enforce a required non-keyword property or an unsupported schema constraint", .{}),
     };
 }
 
@@ -330,6 +318,5 @@ test "GLM required tools keep their name, schema and parallel policy" {
 }
 
 test {
-    _ = @import("tool_grammar_deepseek_test.zig");
     _ = @import("tool_grammar_auto_test.zig");
 }

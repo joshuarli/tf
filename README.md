@@ -2,9 +2,8 @@
 
 A native Zig/Metal inference host for `thinkingmachines/Inkling-2-Mini`
 (`inkling2_loop`) on Apple Silicon. It serves text over an OpenAI-compatible
-API, with Anthropic Messages and Responses routes. The pinned DFlash2 drafter
-enables speculative decoding on the oQ4e checkpoint. This checkout keeps the
-Inkling family only.
+API. The pinned DFlash2 drafter enables speculative decoding on the oQ4e
+checkpoint. This checkout serves Inkling 2 Mini only.
 
 ## Requirements
 
@@ -28,8 +27,7 @@ zig-out/native/bin/tensorfold-native serve MODEL --host 127.0.0.1 --port 8080
 ```
 
 `MODEL` is a local checkpoint directory. `pull REPO[@REVISION]` downloads a
-pinned checkpoint and `chat MODEL` runs an interactive session. Run
-`serve --help` for the full flag list. Checkpoint pins, the drafter setup, and
+pinned checkpoint. Run `serve --help` for the full flag list. Checkpoint pins, the drafter setup, and
 the exact fetch and qualification commands are in the
 [campaign runbook](campaign/README.md).
 

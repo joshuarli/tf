@@ -21,7 +21,7 @@ pub fn run(srv: *Server, a: Allocator, out: openai.Out, gone: openai.Gone, is_ch
     const n: usize = given.choices;
     // every choice is a model request: the in-flight caps take n places, all or none, refused as a cap refuses
     if (gone.conn.lease) |lease| if (lease.widen(srv.config.admission, given.choices - 1)) |refusal|
-        return @import("routes.zig").overloaded(gone.conn, false, refusal);
+        return @import("routes.zig").overloaded(gone.conn, refusal);
     const field: []const u8 = if (is_chat) "messages" else "prompt";
     var plan = given;
     // one fresh seed for the request, so every choice's is mix(seed ^ i) of choice 0's (server.resolveSampling's draw)

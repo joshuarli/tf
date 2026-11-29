@@ -7,7 +7,6 @@ const reply_text = @import("reply_text.zig");
 const recipient_reply = @import("recipient_reply.zig");
 const tool_stream = @import("tool_stream.zig");
 const tool_parse = @import("tool_parse.zig");
-const tool_lfm2 = @import("tool_lfm2.zig");
 const log = @import("log.zig");
 const cached_tokens = @import("cached_tokens.zig");
 const clock = @import("clock.zig");
@@ -63,7 +62,6 @@ pub const Generation = struct {
     recipient: ?recipient_reply.Reading = null, // a chat whose reply is messages to recipients (Muse Spark's)
     collected: std.ArrayList(u32) = .empty,
     visible: reply_text.Incremental = .{},
-    kimi: ?@import("kimi_reply.zig").Stream = null,
     hidden: std.ArrayList(u8) = .empty, // reused for the answer without its call blocks
     streamed: reply_text.Shown = .{}, // what content streamed, kept apart from the decode buffer that grows under slices
     streamed_reasoning: reply_text.Shown = .{},
@@ -88,7 +86,7 @@ pub const Generation = struct {
     /// Whether the route's own tool parser would find a call, or a refused envelope, in `text` taken as the answer.
     fn callIn(g: *const Generation, text: []const u8) Allocator.Error!bool {
         if (g.tools.len == 0) return false;
-        const parsed = try tool_parse.parse(g.a, try tool_lfm2.dsml(g.a, text, g.tools, true), g.tools, null);
+        const parsed = try tool_parse.parse(g.a, text, g.tools, null);
         return parsed.calls != null or parsed.rejected_envelopes > 0;
     }
 
@@ -150,7 +148,6 @@ pub const Generation = struct {
         if (live) |l| try l.add(g.srv, g.a, fresh.tokens);
         const all = try g.visible.extend(g.a, g.srv.text, reply_text.decodeText, fresh.tokens);
         if (g.visible.pending()) return; // a character still split across tokens
-        if (g.srv.text.vtable.format == .kimi) return @import("chat_kimi.zig").stream(g, sink);
         const raw_visible = g.stops.visible(all, true);
         const text = try @import("tool_minimax.zig").dsml(g.a, raw_visible, g.tools); // MiniMax-M3's calls as DSML
         var answer = text;
@@ -165,7 +162,6 @@ pub const Generation = struct {
             if (thought.len > 0) try g.streamed_reasoning.set(g.a, reply_text.pyStrip(split.reasoning), thought);
             answer = split.answer;
         }
-        answer = try tool_lfm2.dsml(g.a, answer, g.tools, false); // the answer only, so a call the reasoning mentions is not made
         const shown = if (g.calls != null) try reply_text.hideInto(g.a, &g.hidden, answer, false, true, reply_text.openersOf(g.srv.markers)) else answer;
         const vis = reply_text.heldBack(if (g.srv.info.capability(.reasoning)) reply_text.streamingVisible(shown) else shown, g.calls != null);
         const copied = @intFromPtr(vis.ptr) >= @intFromPtr(g.hidden.items.ptr) and @intFromPtr(vis.ptr) <= @intFromPtr(g.hidden.items.ptr) + g.hidden.items.len;
@@ -309,24 +305,20 @@ pub const Generation = struct {
         const finished_ns = nowNs(g.srv.io);
         const content_tokens = if (g.grammar.keepsTrailing(g.ignore_eos)) g.collected.items else reply_text.stripTrailing(g.collected.items, g.srv.eos);
         const raw = try g.srv.text.decode(a, content_tokens);
-        const native = if (g.srv.text.vtable.format == .kimi) try @import("chat_kimi.zig").read(g, content_tokens, true) else null;
         const raw_visible = g.stops.visible(raw, false);
-        const visible = if (native) |n| n.content else try @import("tool_minimax.zig").dsml(a, raw_visible, g.tools);
-        const close_at: ?reply_text.Close = if (native == null and g.thinking)
+        const visible = try @import("tool_minimax.zig").dsml(a, raw_visible, g.tools);
+        const close_at: ?reply_text.Close = if (g.thinking)
             try @import("tool_minimax.zig").closeAfterRewrite(a, raw_visible, g.tools, try reply_text.closeWhere(a, reply_text.decodeText, g.srv.text, content_tokens, g.srv.close_id))
         else
             null;
         const call_tail = answerTail(visible, g.srv.markers, close_at);
         // closed before the think split, so a call ending an unclosed think block is the answer
-        const close = if (native != null) "" else try g.closeCall(call_tail);
+        const close = try g.closeCall(call_tail);
         const text = if (close.len > 0) try std.mem.concat(a, u8, &.{ visible, close }) else visible;
         var content: []const u8 = text;
         var reasoning: ?[]const u8 = null;
         const read = g.thinking or g.recipient != null or g.inkling != null; // the reply's split text is its content
-        if (native) |n| {
-            const r = reply_text.pyStrip(n.reasoning);
-            reasoning = if (r.len > 0) r else null;
-        } else if (read) {
+        if (read) {
             const split = if (g.inkling) |*r| try r.split(a, text, if (std.mem.eql(u8, reason, "length")) .cut else .ended) else if (g.recipient) |*r| try r.split(a, text, if (std.mem.eql(u8, reason, "length")) .cut else if (g.stops.matched(raw) != null) .stopped else .ended) else try reply_text.splitThinkingAt(a, text, true, g.srv.markers, close_at.?);
             const r = reply_text.pyStrip(split.reasoning);
             reasoning = if (r.len > 0) r else null;
@@ -336,14 +328,13 @@ pub const Generation = struct {
             content = h.content;
             reasoning = h.reasoning;
         }
-        if (native == null) content = try tool_lfm2.dsml(a, content, g.tools, true);
         // Recovery only when reasoning was asked: no tools, no grammar; the unclosed-think EOS text becomes content.
         const recovered = g.recover and g.thinking and reasons and reasoning != null and
             reply_text.pyStrip(content).len == 0 and
             g.endedOnEos(reason, raw, stopped) and
             !g.required and m.stats.grammar == null and
             (g.calls == null or !g.calls.?.streamed) and
-            (if (native) |n| n.open_think and n.calls == null else neverClosed(text, g.srv.markers, close_at)) and
+            neverClosed(text, g.srv.markers, close_at) and
             !try g.callIn(reasoning.?);
         if (recovered) {
             log.line("warning: a reply ended inside an unclosed think block on its own end-of-sequence, so its text is returned as the answer too", .{});
@@ -428,13 +419,11 @@ pub const Generation = struct {
             .stop_sequence = g.stops.matched(raw),
             .reasoning = reasoning,
             .tool_calls_streamed = g.calls != null and g.calls.?.streamed,
-            .native_tool_format = native != null,
-            .native_calls = if (native) |n| n.calls else null,
             .finish_reason = reason,
             .prompt_tokens = prompt_len,
             .cached_tokens = cached_tokens.within(m.cached, prompt_len),
             .completion_tokens = g.collected.items.len,
-            .reasoning_tokens = if (native) |n| n.reasoning_tokens else if (g.inkling != null) @import("inkling_reply.zig").reasoningTokens(g.collected.items, g.srv.text) else reply_text.reasoningCount(g.collected.items, think_end),
+            .reasoning_tokens = if (g.inkling != null) @import("inkling_reply.zig").reasoningTokens(g.collected.items, g.srv.text) else reply_text.reasoningCount(g.collected.items, think_end),
             .runtime = .{ .object = runtime },
             .speculative = .{ .object = spec },
             .thinking = thinking,

@@ -9,40 +9,27 @@ const drafter = @import("drafter.zig");
 const engines = @import("engines.zig");
 const serve = @import("serve.zig");
 const hf_text = @import("hf_text.zig");
-const witness = @import("witness.zig");
 const startup = @import("startup.zig");
-const slide_cli = @import("slide_cli.zig");
-const slide_key = @import("slide_key.zig");
 const api = @import("engine_api");
-const recall_open = @import("recall_open.zig");
-const benchmark = @import("benchmark.zig");
 const checkpoint_cli = @import("checkpoint_cli");
-const chat_cli = @import("chat_cli.zig");
 const device_cli = @import("device_cli.zig");
 const sys = @import("sys");
 
-const commands = "usage: tensorfold-native --version | capabilities --json | device [--json] [--rescan] | models [--json] | info MODEL | pull REPO[@REVISION] | rm REPO[@REVISION] | log [list|show ID|follow] [PATH] | slide rollback FOLDER | slide audit [flags] | serve MODEL [flags] | benchmark MODEL [flags] | chat [MODEL] [flags]\n";
+const commands = "usage: tensorfold-native --version | capabilities --json | device [--json] [--rescan] | models [--json] | info MODEL | pull REPO[@REVISION] | rm REPO[@REVISION] | log [list|show ID|follow] [PATH] | serve MODEL [flags]\n";
 
 const usage_line = "usage: tensorfold serve [-h] [--config FILE.toml] [--host HOST] [--port PORT] [--unix-socket PATH] [--name NAME] [--chat-template FILE]" ++
     " [--alias ALIAS] [--allowed-host NAME] [--allowed-origin ORIGIN] [--cors-origin ORIGIN] [--api-key API_KEY] [--api-key-file API_KEY_FILE] [--metrics-open] [--dashboard] [--log-json]" ++
     " [--max-inflight N] [--max-inflight-per-key N] [--requests-per-second N] [--request-burst N]" ++
     " [--max-connections N] [--max-connections-per-address N] [--trusted-proxy ADDRESS]" ++
     " [--context CONTEXT] [--profile stable] [--prompt-cache-gib PROMPT_CACHE_GIB] [--prompt-cache-disk DIR]" ++
-    " [--prompt-cache-over-cap] [--cache-salt-per-key] [--learn] [--learn-dir LEARN_DIR] [--learn-gib LEARN_GIB]" ++
-    " [--learn-conversations] [--learn-daily-gib LEARN_DAILY_GIB] [--recall] [--recall-dir RECALL_DIR]" ++
-    " [--recall-gib RECALL_GIB] [--recall-read-only] [--max-tokens MAX_TOKENS]" ++
+    " [--prompt-cache-over-cap] [--cache-salt-per-key] [--max-tokens MAX_TOKENS]" ++
     " [--temperature TEMPERATURE] [--top-p TOP_P] [--top-k TOP_K] [--min-p MIN_P] [--prompt-seed]" ++
     " [--thinking | --no-thinking] [--reasoning-effort {low,medium,high,xhigh}]" ++
     " [--thinking-budget THINKING_BUDGET] [--thinking-reserve THINKING_RESERVE] [--loop-guard] [--loop-guard-stop] [--tool-think-close] [--no-drafts]" ++
     " [--drafter DRAFTER]" ++
     " [--drafter-bits {0,4}] [--keep-warm SECONDS] [--idle-unload SECONDS]" ++
     " [--compact-at COMPACT_AT] [--compact-keep COMPACT_KEEP]" ++
-    " [--compact-memory COMPACT_MEMORY] [--slide] [--slide-graph SLIDE_GRAPH] [--slide-drift-gate] [--parallel PARALLEL]" ++
-    " [--cortheon] [--execution-witness] [--no-update-check] [--backend {auto,mlx}] model\n";
-const not_lanes = "--recall drafts from a record in the lane engine's rounds, " ++
-    "which this model's engine does not run: serve it without --recall, --recall-dir, " ++
-    "--recall-gib or --recall-read-only";
-
+    " [--compact-memory COMPACT_MEMORY] [--parallel PARALLEL] [--backend {auto,mlx}] model\n";
 /// The flags past the common ones this binary's backend serves; cli.zig reads them from the root.
 pub const serves = engines.serves;
 
@@ -77,7 +64,6 @@ pub fn main(init: std.process.Init) !u8 {
     }
     // the checkpoint commands need no model, GPU or driver either
     if (argv.len >= 2 and checkpoint_cli.wants(@ptrCast(argv[1..]))) return checkpoint_cli.main(init, argv[1..]);
-    if (argv.len >= 2 and std.mem.eql(u8, argv[1], "slide")) return slide_cli.main(init, argv[2..]);
     log.init(io, false);
     if (argv.len == 3 and std.mem.eql(u8, argv[1], "capabilities") and std.mem.eql(u8, argv[2], "--json")) {
         if (try engines.environment(a, .{})) |why| return fail(why);
@@ -99,15 +85,6 @@ pub fn main(init: std.process.Init) !u8 {
         try std.Io.File.stdout().writeStreamingAll(io, out.written());
         return 0;
     }
-    if (argv.len >= 2 and std.mem.eql(u8, argv[1], "benchmark")) {
-        // the benchmark runs its serve child under POSIX signals and waits; Windows refuses it by name
-        if (comptime @import("builtin").os.tag == .windows) {
-            std.debug.print("tensorfold benchmark is not supported on Windows yet: run tensorfold serve and a client against it\n", .{});
-            return 2;
-        } else return benchmark.main(init, argv[2..], engines.capabilities(a));
-    }
-    // a chat with a running server works on every platform; chat_cli.zig refuses its own serve child on Windows
-    if (argv.len >= 2 and std.mem.eql(u8, argv[1], "chat")) return chat_cli.main(init, argv[2..]);
     if (argv.len < 2 or !std.mem.eql(u8, argv[1], "serve")) {
         std.debug.print("{s}{s}", .{ if (argv.len < 2) device_cli.summary(init) else "", commands });
         return 2;
@@ -137,21 +114,9 @@ pub fn main(init: std.process.Init) !u8 {
     receipt.enable(io, entry, try @import("sys").environment.read(bool, "TF_STARTUP_RECEIPT", false));
     defer receipt.disable();
     const discovery = receipt.span(.discovery);
-    if (try slide_key.slideKeyless(a, args, init.environ_map.get("TENSORFOLD_API_KEY") orelse "")) |why| {
-        std.debug.print("tensorfold: {s}\n", .{why});
-        return 2;
-    }
-    api.prompt_cache.status.named.store(args.dashboard, .monotonic); // before any store keeps a state
-    if (witness.refusal(args, witness.keysNamed(a, args, init.environ_map.get("TENSORFOLD_API_KEY") orelse ""))) |why| {
-        std.debug.print("tensorfold: {s}\n", .{why});
-        return 2;
-    }
-    if (args.vision) for (@import("core").picture.runtime.warnings(io, a)) |warning| {
-        if (warning) |message| log.line("warning: {s}", .{message});
-    };
     var problem: []const u8 = "";
     const dir = try hub.resolve(a, io, init.environ_map, args.model, &problem) orelse return fail(problem);
-    const backend = if (std.mem.eql(u8, args.backend, "auto")) @import("benchmark_server.zig").buildBackend() else args.backend;
+    const backend = args.backend;
     const draft = try drafter.select(a, io, init.environ_map, dir, args.drafter, args.no_drafts, backend, &problem) orelse return fail(problem);
     args.drafter = draft.dir;
     args.drafter_name = draft.name;
@@ -160,12 +125,11 @@ pub fn main(init: std.process.Init) !u8 {
         if (e == error.OutOfMemory) return e;
         return fail(problem);
     };
-    if (args.silence.refusal(model_type) orelse args.redraw.refusal(model_type)) |why| return fail(why);
     // a current device profile's certain facts refuse a model this machine cannot run at all; otherwise nothing changes
     if (device_cli.serveRefusal(a, io, init.environ_map, model_type)) |why| return fail(why);
     // the model folder held while this process reads it, so a rollback refuses it: exclusive with --slide, else shared
     var unheld: []const u8 = "";
-    const held = api.originals.serving(a, dir, args.slide, &unheld) catch |e| switch (e) {
+    const held = api.originals.serving(a, dir, false, &unheld) catch |e| switch (e) {
         error.OutOfMemory => |x| return x,
         else => return fail(unheld),
     };
@@ -184,11 +148,6 @@ pub fn main(init: std.process.Init) !u8 {
     var text_arena: std.heap.ArenaAllocator = .init(gpa); // the text's problem, written on its own thread
     defer text_arena.deinit();
     var text_problem: []const u8 = "";
-    // --execution-witness: the running binary and the text files' stamps before the load, hashed once serving is ready
-    const witness_binary = if (args.execution_witness) witness.openBinary(a, io) else null;
-    defer if (witness_binary) |b| b.close(io);
-    const witness_text = if (args.execution_witness) witness.stampText(gpa, io, dir, args.chat_template) else null;
-    defer if (witness_text) |w| w.deinit();
     const up = startup.both(io, loadText, .{ gpa, io, dir, args.chat_template, text_arena.allocator(), &text_problem }, openEngine, .{ a, gpa, io, dir, model_type, &args, draft.automatic, &problem }) catch |e| {
         if (text_problem.len > 0) return fail(text_problem);
         if (problem.len > 0) return fail(problem); // an engine that failed after saying why
@@ -197,16 +156,10 @@ pub fn main(init: std.process.Init) !u8 {
     defer up.text.deinit();
     _ = receipt.span(.server_setup);
     log.line("chat template: {s}", .{up.text.renderer()});
-    var record: ?*@import("engine_api").recall_store.Store = null;
-    defer if (record) |r| r.close(); // after the engine below has stopped reading it
     var closer: Closer = .{ .opened = up.engine };
     defer closer.deinit();
     const served = hub.servedName(args.name, args.model, dir);
     problem = "";
-    record = recall_open.open(gpa, io, a, args, up.text, served, &problem) catch |e| {
-        return if (problem.len > 0) fail(problem) else e;
-    };
-    if (record) |r| if (!up.engine.engine.attachRecall(r)) return fail(not_lanes);
     const instruct = try instructSampling(a, io, dir, args, model_type, up.engine.engine.info().capability(.penalties), &problem);
     if (problem.len > 0) return fail(problem);
     return serve.run(gpa, io, args, .{
@@ -214,19 +167,14 @@ pub fn main(init: std.process.Init) !u8 {
         .stop = .{ .ctx = &closer, .close = Closer.close, .halt = Closer.halt },
         .text = up.text.text(),
         .served = served,
-        .recall = record,
         .model_dir = dir,
         .model_type = model_type,
         .reopen = .{ .ctx = &closer, .open = Reopen.open, .close_held = Reopen.closeHeld, .halt_held = Closer.halt, .replace = Reopen.replace },
         .sampling = try sampling(a, io, dir, args, model_type),
         .instruct = instruct,
-        .environ = init.environ_map,
         .started = started,
         .identity = engines.identity(a, args),
-        .forget_fail = if (comptime @import("build_options").slide_test_hooks) try forgetFail(init.environ_map) else 0,
         .tool_id_key = if (tool_ids) |*key| key else null,
-        .witness_binary = witness_binary,
-        .witness_text = witness_text,
     });
 }
 
@@ -250,11 +198,6 @@ const Reopen = struct {
         c.adopt(opened, scratch);
     }
 };
-
-/// TF_SLIDE_FORGET_FAIL in a -Dslide-test-hooks build: the fact whose check a delete fails, so its put-back is seen.
-fn forgetFail(env: *const std.process.Environ.Map) !u32 {
-    return @intCast((try @import("sys").environment.parse("TF_SLIDE_FORGET_FAIL", env.get("TF_SLIDE_FORGET_FAIL"))) orelse 0);
-}
 
 /// HfText.load with every failure named in `problem`, so main tells the text's failure from the engine's.
 fn loadText(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, template: ?[]const u8, pa: std.mem.Allocator, problem: *[]const u8) !*hf_text.HfText {

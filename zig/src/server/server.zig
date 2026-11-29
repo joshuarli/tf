@@ -16,16 +16,12 @@ const http_conn = @import("http_conn.zig");
 const admission = @import("http_admission.zig");
 const listener_mod = @import("listener.zig");
 const routes = @import("routes.zig");
-const responses = @import("responses.zig");
 const grammar = @import("grammar.zig");
 const clock = @import("clock.zig");
 const tool_grammar = @import("tool_grammar.zig");
 const chunk_plan = @import("chunk_plan.zig");
 const log = @import("log.zig");
 const live = @import("live.zig");
-const slide_graph = @import("slide_graph.zig");
-const slide_lesson = @import("slide_lesson.zig");
-const cortheon = @import("cortheon/cortheon.zig");
 const idle_unload = @import("idle_unload.zig");
 const Value = json.Value;
 const Cx = errors.Cx;
@@ -60,7 +56,6 @@ pub const Server = struct {
     info: api.Info,
     text: model_text.Text,
     config: Config,
-    voices: @import("drama_voice_store.zig").Store = .{},
     keys: ?*auth.Store,
     late_system: []const u8 = "system",
     needs_user_after_tool: bool = false,
@@ -81,8 +76,6 @@ pub const Server = struct {
     metrics: metrics.Metrics,
     /// Scheduler load the engine publishes as it works, and this server's identity and activity (load_ledger.zig).
     load: api.load_ledger.Ledger,
-    store: responses.Store,
-    background_jobs: @import("responses_background.zig").Manager = .{}, // background: true responses still running
     ws_cache_bytes: std.atomic.Value(usize) = .init(0), // Responses socket cache bytes (ws_cache.zig)
     tool_ids: @import("ids.zig").Key, // every tool-call id's and cache salt's key: the config's, else this server's own
     next_id: std.atomic.Value(u64) = .init(1),
@@ -105,16 +98,6 @@ pub const Server = struct {
     grammars: ?*api.grammar.Compiler = null,
     grammar_problem: ?[]const u8 = null,
     grammar_mutex: std.Io.Mutex = .init,
-    /// The facts the learner was taught and whether the weights recall them.
-    slide: slide_graph.Graph,
-    teacher: slide_lesson.Teacher, // what every Sliding Weights lesson shares: keep prompts, the turn's end
-    /// The folder's snapshot made or hashed whole by this process (under teacher.learning): later lessons trust it.
-    snapshot_checked: bool = false,
-    /// Cortheon's web reader and what replies hid from their clients; null without --cortheon.
-    cortheon: ?*cortheon.State = null,
-    /// Recall's record (--recall), which GET and DELETE /v1/recall read and empty; main opens and closes it.
-    recall: ?*api.recall_store.Store = null,
-    witness: ?*@import("witness.zig").State = null, // serve owns GET /v1/execution/witness state; null: off
 
     /// Reads what the template and tokenizer decide once: late system role, think markers, efforts, the forced close.
     pub fn media(srv: *const Server) @import("messages.zig").Media {
@@ -124,7 +107,7 @@ pub const Server = struct {
     pub fn init(gpa: Allocator, io: std.Io, engine: api.Engine, text: model_text.Text, config: Config, keys: ?*auth.Store) !*Server {
         const tool_ids = if (config.tool_id_key) |key| key.take() else try @import("ids.zig").Key.random(io);
         const srv = try gpa.create(Server);
-        srv.* = .{ .tool_ids = tool_ids, .gpa = gpa, .io = io, .engine = engine, .info = engine.info(), .text = text, .config = config, .keys = keys, .metrics = .{ .gpa = gpa, .phases = config.phase_metrics }, .load = .init(io), .store = .{ .gpa = gpa }, .arena = .init(gpa), .slide = .init(gpa, io, config.slide_graph), .teacher = .init(gpa) };
+        srv.* = .{ .tool_ids = tool_ids, .gpa = gpa, .io = io, .engine = engine, .info = engine.info(), .text = text, .config = config, .keys = keys, .metrics = .{ .gpa = gpa, .phases = config.phase_metrics }, .load = .init(io), .arena = .init(gpa) };
         srv.config.tool_id_key = null; // its key is zeroed: `tool_ids` is the one copy
         errdefer srv.deinit(); // a later step's failure stops the keepalive before the caller closes the engine
         @import("stale_temps.zig").discard(io, config); // a crash's temporaries beside the note and the graph
@@ -135,15 +118,6 @@ pub const Server = struct {
             return error.InvalidVisionMarkers;
         };
         srv.video_decoder = @import("input_types.zig").decodes(srv.info.vision); // no decoder: video parts are a 400, never a 500
-        srv.voices = .{ .gpa = gpa, .io = io, .dir = config.voice.dir };
-        if (srv.info.speech == null and (config.voice.dir != null or config.voice.inline_voices or config.voice.manage)) return error.VoicesRequireSpeech;
-        if (config.voice.dir) |dir| try srv.voices.load(dir);
-        _ = try srv.voices.select(srv.arena.allocator(), config.voice.default, "default");
-        if (!srv.info.capability(.text_generation)) {
-            if (config.cortheon) return error.CortheonRequiresTextGeneration;
-            return srv;
-        }
-        if (config.cortheon) srv.cortheon = try cortheon.State.init(gpa, io, "TensorFold-Cortheon (+https://github.com/ashhart/TensorFold)", config.cortheon_search_key);
         if (config.keep_warm_s > 0) if (engine.keepaliveTarget()) |target| {
             srv.keepalive = api.keepalive.Keepalive.start(gpa, io, target, @as(i64, config.keep_warm_s) * std.time.ns_per_s) catch |e| blk: {
                 log.line("idle keepalive off: {s}", .{@errorName(e)});
@@ -193,23 +167,17 @@ pub const Server = struct {
     }
 
     pub fn deinit(srv: *Server) void {
-        srv.background_jobs.shutdown(srv); // they stop and end before the engine, store and counts they use go
         srv.load.detach(false); // an engine still attached is still open: it stops writing before anything here frees
         srv.stopKeepalive();
         if (srv.grammars) |g| g.close();
         srv.metrics.deinit();
-        srv.voices.deinit();
         srv.arena.deinit();
-        srv.store.deinit();
-        srv.slide.deinit();
-        srv.teacher.deinit();
-        if (srv.cortheon) |c| c.deinit();
         srv.gpa.destroy(srv);
     }
 
     /// The effort the template hears: the request's name, or this server's default.
     pub fn effortFor(srv: *const Server, explicit: ?[]const u8) ?[]const u8 {
-        const e = explicit orelse srv.config.reasoning_effort orelse (if (srv.text.vtable.format == .kimi) "max" else return null);
+        const e = explicit orelse srv.config.reasoning_effort orelse return null;
         return fields.coerceEffort(e, srv.effort_levels);
     }
 
@@ -438,22 +406,13 @@ pub const Server = struct {
             conn.key_scopes = m.scopes;
         }
         if (!auth.gatedRequest(conn.method, conn.path, keys.metrics_open)) return true;
-        const path = auth.routePath(conn.path);
-        // a Responses WebSocket upgrade opens with an inference key; the socket checks each response.create again
-        const upgrade = @import("ws_upgrade.zig").requested(conn) and std.mem.eql(u8, responses.route(path) orelse "-", "");
-        if (matched != null and (scope.allows(conn.key_scopes, conn.method, conn.path) or (upgrade and scope.allowsUpgrade(conn.key_scopes)))) return true;
-        const messages = for ([_][]const u8{ "/v1/messages", "/v1/messages/count_tokens", "/messages", "/messages/count_tokens" }) |p| {
-            if (std.mem.eql(u8, path, p)) break true;
-        } else false;
+        if (matched != null and scope.allows(conn.key_scopes, conn.method, conn.path)) return true;
         if (matched != null) {
             // a key without this route's scope is refused before its body is read or a parked model wakes
-            @import("auth_scope_reply.zig").deny(conn, messages, .route);
+            @import("auth_scope_reply.zig").deny(conn, false, .route);
             return false;
         }
-        const body = if (messages)
-            "{\"type\": \"error\", \"error\": {\"type\": \"authentication_error\", \"message\": \"A valid API key is required\"}}"
-        else
-            "{\"error\": {\"message\": \"A valid API key is required\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\"}}";
+        const body = "{\"error\": {\"message\": \"A valid API key is required\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\"}}";
         conn.close = true;
         conn.startResponse(401, null) catch return false;
         conn.addHeader("WWW-Authenticate", "Bearer") catch return false;

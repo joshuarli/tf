@@ -239,15 +239,6 @@ pub fn reload(m: *Manager, srv: *server_mod.Server, reply: Allocator, problem_ou
         problem_out.* = try std.fmt.allocPrint(reply, "the engine could not reload ({s}); send the request again", .{problem});
         return error.ReloadFailed;
     };
-    var attached = true;
-    if (srv.recall) |record| if (!opened.engine.attachRecall(record)) { // the startup engine drafts from the record; so must this one
-        opened.close(opened.ctx);
-        attached = false;
-    };
-    if (!attached) {
-        problem_out.* = "the reopened engine does not draft from the recall record; send the request again";
-        return error.ReloadFailed;
-    }
     var info = opened.engine.info();
     info.thinking_switch = srv.info.thinking_switch; // the chat template's facts, read once at start-up, not the engine's
     info.thinking_applicable = srv.info.thinking_applicable;
@@ -273,7 +264,6 @@ pub fn reload(m: *Manager, srv: *server_mod.Server, reply: Allocator, problem_ou
     m.last_activity_ns = now(m.io);
     srv.engine = opened.engine;
     srv.info = info;
-    if (srv.witness) |w| w.bump(info); // the new engine's facts and epoch publish under one lock; its hashing starts
     srv.load.attach(opened.engine); // only the engine that serves publishes: a failed candidate never attached
     srv.keepalive = keepalive;
     m.re.replace(m.re.ctx, opened, scratch); // shutdown closes this engine, not the long-gone startup one

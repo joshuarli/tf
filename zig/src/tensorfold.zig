@@ -31,7 +31,6 @@ pub const quant = @import("core/quant/quant.zig");
 pub const exlr8 = @import("core/exlr8.zig");
 pub const exl3_format = @import("core/exl3_format.zig");
 pub const exl3_projection = @import("core/exl3_projection.zig");
-pub const pair_rows = @import("core/pair_rows.zig");
 pub const inkling2_loop = @import("families/inkling2_loop/family.zig");
 pub const inkling2_loop_refuse = @import("families/inkling2_loop/refuse.zig");
 pub const lane_projection = @import("core/lane_projection.zig");

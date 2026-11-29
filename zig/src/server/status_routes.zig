@@ -6,11 +6,9 @@ const live = @import("live.zig");
 const routes = @import("routes.zig");
 const pyrepr = @import("pyrepr.zig");
 const percentDecode = @import("tool_kinds.zig").percentDecode;
-const manifest = @import("benchmark_manifest.zig");
 const Server = @import("server.zig").Server;
 const Conn = @import("http_conn.zig").Conn;
 const Metrics = @import("metrics.zig").Metrics;
-const stats_snapshot = @import("stats_snapshot.zig");
 const Value = json.Value;
 const Allocator = std.mem.Allocator;
 const Inputs = @import("input_types.zig").Inputs;
@@ -67,16 +65,6 @@ pub fn openHealth(srv: *Server, a: Allocator, reset_peak: bool) !Value {
     }) |field|
         if (field[1].len > 0) try o.put(a, field[0], .{ .string = field[1] });
     return .{ .object = o };
-}
-
-/// Facts an attached benchmark may copy. A missing or rejected manifest leaves the run unranked.
-pub fn manifestRoute(srv: *Server, conn: *Conn, a: Allocator) !void {
-    if (srv.draining.load(.seq_cst)) return routes.sendDraining(conn, "{\"status\":\"draining\"}");
-    const loaded = if (srv.idle_manager) |m| try m.readBenchmark(srv, a) else try api.Benchmark.copy(a, srv.info);
-    const none: std.process.Environ.Map = .init(a);
-    const env = srv.config.environ orelse &none;
-    const backend = srv.config.identity.backend;
-    routes.sendValue(conn, a, 200, try manifest.serveDocument(a, srv.io, env, srv.config.identity.version, backend, srv.config.model_dir, loaded));
 }
 
 pub fn models(srv: *Server, conn: *Conn, a: Allocator) !void {
@@ -138,15 +126,6 @@ fn modelValue(a: Allocator, id: []const u8, info: api.Info, created: i64, reason
     if (window > 0) {
         try m.put(a, "context_length", try json.intValue(a, window));
         try m.put(a, "max_model_len", try json.intValue(a, window));
-    }
-    if (info.speech) |sp| {
-        const speech = try json.newObject(a);
-        try speech.put(a, "max_assembled_prompt_rows", try json.intValue(a, sp.max_prompt_tokens));
-        try speech.put(a, "max_generated_acoustic_frames", try json.intValue(a, sp.max_frames));
-        try speech.put(a, "sample_rate_hz", try json.intValue(a, sp.sample_rate));
-        try speech.put(a, "samples_per_acoustic_frame", try json.intValue(a, sp.frame_length));
-        try speech.put(a, "max_input_code_points", try json.intValue(a, @import("speech.zig").max_input_chars));
-        try m.put(a, "speech", .{ .object = speech });
     }
     if (info.capability(.reasoning)) if (reasoning) |r| try m.put(a, "reasoning", r);
     try m.put(a, "input_types", try inputs.value(a)); // last: the keys before it keep their order and bytes (#3004)
@@ -242,66 +221,7 @@ test "the fallback body hides engine counts the parked stub answered, also while
     try std.testing.expect(!parkedView(snap, .{ .healthy = false, .running = 2 }, false).parked); // a resident host's last counts
 }
 
-pub fn dashboard(srv: *Server, conn: *Conn, a: Allocator) void {
-    if (!srv.config.dashboard) return routes.unknown(conn, a);
-    conn.startResponse(200, null) catch return;
-    conn.addHeader("Content-Type", "text/html; charset=utf-8") catch return;
-    var len: [24]u8 = undefined;
-    conn.addHeader("Content-Length", std.fmt.bufPrint(&len, "{d}", .{dashboard_page.len}) catch return) catch return;
-    conn.finish(dashboard_page) catch {};
-}
 
-pub fn stats(srv: *Server, conn: *Conn, a: Allocator) void {
-    if (!srv.config.dashboard) return routes.unknown(conn, a);
-    var status: api.Status = .{};
-    var memory: ?api.Memory = null;
-    if (srv.idle_manager) |m| {
-        m.readStatus(srv, &status, &.{}); // the manager lock guards both reads against a concurrent park
-        memory = m.readMemory(srv, false);
-    } else {
-        srv.engine.status(&status, &.{});
-        memory = srv.engine.memory(false);
-    }
-    srv.metrics.mutex.lockUncancelable(srv.io);
-    const prompt = srv.metrics.prompt;
-    const generation = srv.metrics.generation;
-    const drafted = srv.metrics.drafted;
-    const accepted = srv.metrics.accepted;
-    const rounds = srv.metrics.rounds;
-    const cached = srv.metrics.cached;
-    const median_latency_ms = medianMs(srv.metrics.latency);
-    const median_ttft_ms = medianMs(srv.metrics.ttft);
-    srv.metrics.mutex.unlock(srv.io);
-    var preemptions: u64 = 0;
-    var requeued: u64 = 0;
-    var work: ?api.load_ledger.Work = null;
-    const snap = srv.load.read();
-    if (snap.requests != null) {
-        preemptions = snap.requests.?.requeued + snap.requests.?.yields;
-        requeued = snap.requests.?.requeued;
-        work = snap.work;
-    }
-    const body = stats_snapshot.statsSnapshot(a, status, memory, prompt, generation, drafted, accepted, rounds, cached, preemptions, requeued, work, srv.config.served_name, srv.config.identity.version, srv.config.identity.backend, srv.config.identity.device, median_latency_ms, median_ttft_ms) catch return;
-    conn.quiet_log = true;
-    routes.sendValue(conn, a, 200, body);
-}
-
-// A histogram's median in ms: the bucket edge half the observations fall under (+Inf is not reported).
-fn medianMs(h: @import("metrics.zig").Histogram) ?f64 {
-    if (h.n == 0) return null;
-    const half = (h.n + 1) / 2;
-    var seen: u64 = 0;
-    for (h.counts, 0..) |count, i| {
-        seen += count;
-        if (seen >= half) {
-            if (i < @import("metrics.zig").buckets.len) return @import("metrics.zig").buckets[i] * 1000;
-            return null;
-        }
-    }
-    return null;
-}
-
-const dashboard_page = @embedFile("dashboard.html");
 
 test "model discovery reports fitted engine context equally for its served name and aliases" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);

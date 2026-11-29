@@ -13,7 +13,7 @@ pub const Opened = api.Opened;
 /// Refuse malformed settings before resolving checkpoints and again before an idle reload.
 pub fn environment(a: Allocator, args: cli.Args) !?[]const u8 {
     const settings = @import("sys").environment;
-    var flags: settings.Flags = .{ .slide = args.slide, .device = args.device, .segments = args.segments, .hooks = @import("build_options").slide_test_hooks, .parallel_named = args.parallel_named };
+    var flags: settings.Flags = .{ .device = args.device, .segments = args.segments, .parallel_named = args.parallel_named };
     for (native.backends) |backend| {
         if (std.mem.eql(u8, backend, "cuda")) flags.cuda = true;
         if (std.mem.eql(u8, backend, "metal")) flags.metal = true;
@@ -64,10 +64,6 @@ pub fn open(a: Allocator, gpa: Allocator, io: std.Io, dir: []const u8, model_typ
             problem.* = why;
             return null;
         }
-    }
-    if (args.record != null and !@hasDecl(native, "records")) {
-        problem.* = "--record writes rows from the CUDA engine only so far: serve without --record";
-        return null;
     }
     return native.open(a, gpa, io, try cli.request(a, dir, model_type, args), problem);
 }

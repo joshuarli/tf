@@ -1,6 +1,6 @@
 # Recorded DeepSeek encoder outputs
 
-`cases.jsonl.gz` and `LICENSE` are unchanged supplied test data. The renderer was written from these outputs and existing TensorFold code. No encoder implementation was consulted.
+`cases.jsonl.gz` is unchanged supplied test data. The renderer was written from these outputs and existing TensorFold code. No encoder implementation was consulted.
 
 The server checks all 78 accepted records: 50 match their recorded bytes through the actual render path, three keep qualified namespaces, and 25 retain raw-schema or text-only image refusals. Existing client compatibility also admits developer records 25, 59, 61 and 271 and strict-tool records 49, 153, 191 and 237. All eight compatibility records match their recorded prompts directly. Records 59 and 271 replay their recorded budgets with the corresponding named client efforts, low and max.
 

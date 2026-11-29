@@ -1,6 +1,5 @@
 //! Native XTML rendering, adapted from Moonshot AI's K3.1 release encoding_k3.py at revision 6d0a0202.
 
-// Copyright (c) 2026 Moonshot AI; release license: LICENSES/Kimi-K3.1-Pro.txt.
 const std = @import("std");
 const json = @import("json");
 const values = @import("kimi_values.zig");

@@ -1,6 +1,5 @@
 //! Kimi's release tiktoken and XTML behind the server's provenance-aware text interface.
 
-// Copyright (c) 2026 Moonshot AI; release adaptation notice: LICENSES/Kimi-K3.1-Pro.txt.
 const std = @import("std");
 const tokenizer = @import("tokenizer");
 const json = @import("json");

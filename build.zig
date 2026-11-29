@@ -103,14 +103,6 @@ pub fn build(b: *std.Build) void {
     const native = b.step("native", "tensorfold-native serving Inkling 2 Mini over Metal into zig-out/native/bin");
     if (unsupported) |fail| native.dependOn(&fail.step);
     native.dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = .{ .custom = "native/bin" } } }).step);
-    inline for (.{ "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md" }) |path| {
-        native.dependOn(&b.addInstallFile(b.path(path), "native/" ++ path).step);
-    }
-    native.dependOn(&b.addInstallDirectory(.{
-        .source_dir = b.path("LICENSES"),
-        .install_dir = .prefix,
-        .install_subdir = "native/LICENSES",
-    }).step);
 
     const grammar = b.step("grammar", "Build the optional structured-output library from pinned xgrammar sources");
     const xgrammar = b.option([]const u8, "xgrammar", "xgrammar " ++ grammar_build.pinned ++ " checkout with submodules");
@@ -119,10 +111,6 @@ pub fn build(b: *std.Build) void {
     } else if (xgrammar) |dir| {
         if (grammar_build.library(b, target, dir)) |lib| {
             grammar.dependOn(&b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = "native/lib" } } }).step);
-            const checkout: std.Build.LazyPath = .{ .cwd_relative = dir };
-            grammar.dependOn(&b.addInstallFile(checkout.path(b, "LICENSE"), "native/LICENSES/xgrammar-Apache-2.0.txt").step);
-            grammar.dependOn(&b.addInstallFile(checkout.path(b, "NOTICE"), "native/LICENSES/xgrammar-NOTICE.txt").step);
-            grammar.dependOn(&b.addInstallFile(checkout.path(b, "3rdparty/dlpack/LICENSE"), "native/LICENSES/dlpack-Apache-2.0.txt").step);
         } else {
             grammar.dependOn(&b.addFail("Expected an xgrammar " ++ grammar_build.pinned ++ " checkout").step);
         }

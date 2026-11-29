@@ -1,4 +1,4 @@
-//! Licensed encoder-output cases through the actual native renderer and server prompt path.
+//! Recorded encoder-output cases through the actual native renderer and server prompt path.
 const std = @import("std");
 const json = @import("json");
 const api = @import("engine_api");
@@ -91,7 +91,7 @@ fn body(a: std.mem.Allocator, c: json.Value) !json.Value {
     return .{ .object = out };
 }
 
-test "DeepSeek chat: licensed encoder fixture through the server render path" {
+test "DeepSeek chat: recorded encoder fixture through the server render path" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

@@ -249,7 +249,7 @@ which the pinned llama.cpp tokenizer produced. The tiny fixture
 `trl-internal-testing/tiny-Inkling2LoopForConditionalGeneration@5e761216759d` (8 layers, hidden 32, core [2,6),
 3 passes, rank 8, 8 experts, NVFP4 layers 0–5 and MXFP8 6–7) is pinned in the same lock for the family's prefill
 tests in `zig build test-inkling2-loop`. `make -C campaign omlx-oracle-gate` holds the native teacher-forced logits
-on the oQ4e checkpoint to the oMLX oracle; the [campaign README](../../campaign/README.md#omlx-correctness-oracle)
+on the oQ4e checkpoint to the oMLX oracle; the [campaign README](../../campaign/README.md#qualify-the-candidate)
 gives its setup and bounds.
 
 ## Unverified

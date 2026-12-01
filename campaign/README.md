@@ -98,6 +98,9 @@ collect a new set of pairs.
 ## Run a comparator
 
 - Run `make -C campaign omlx-setup omlx-smoke` for oMLX.
+- Run `make -C campaign lamq-setup lamq-smoke` for the pinned LookAtMyQuant MLX runtime on the
+  3.9+5.6 GB hot/cold split derivative. It is an external runtime; TensorFold does not serve that
+  format. [LookAtMyQuant comparator](comparators/lookatmyquant/README.md)
 - Run `make -C campaign nanoattention-setup nanoattention-plan` to prepare
   the original-checkpoint comparison. Run `nanoattention-bench` on a quiet
   host. For fidelity, first run `nanoattention-oracle-capture` to recreate

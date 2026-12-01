@@ -4,6 +4,13 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+**2026-11-30 — no campaign run is valid on this host yet.**
+- **Host record mismatch.** `campaign/host.json` is an Apple M5 Max (40 GPU cores, 51.5 GB, 40.2 GB Metal working set). This machine is `MacBookAir10,1`, an Apple M1 with 7 GPU cores, 8.59 GB of RAM and a 4 GB maximum Metal buffer; `python3.15 campaign/host.py --output .work/host.json` reproduces it. The M5 record was not re-baselined. Every gate, cap and recorded scorecard number assumes the M5, so do not pair, score or promote anything here until the owner decides whether this host replaces it.
+- **LookAtMyQuant comparator landed.** `shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB@5e4fec653bd6` (9.46 GB, trellis/NVFP4 with a 3.9 GB resident / 5.6 GB cold expert split) is pinned in `campaign/sources.lock.json` and served by the pinned `lookatmyquant` MLX runtime in `.work/venv-lamq` ([comparator](../campaign/comparators/lookatmyquant/README.md)). It runs: serial `generate` did 256 tokens in 90.1 s (2.84 tok/s) under `heavy.py`, and the HTTP server answered an OpenAI request with 3.3 s TTFT and 2.3 tok/s. Those are unqualified diagnostics on a contended 8 GB host, not campaign measurements.
+- The pinned runtime's batched scheduler crashes on split models (`SplitPackedMoE` has no `router_w_f16`, `batch.py:1471`); the comparator serves serial via `--max-batch 1`. `lamq generate` is unaffected.
+- Roughly half of the load attempts hit `heavy.py`'s level-4 pressure stop on the 8 GB host, and `gpu-gate-ready` reports 50%+ foreign GPU time, so no quiet-host timing exists. Cold misses to disk were 31% of MoE calls against the publisher's published 3.17%, and 158 MB of cold reads per output token against 33.8 MB; cause unresolved (prompt mix, 256 MB LRU or host I/O).
+- Next step: either run this comparator on the M5 Max under the usual gates, or, if the Air is the target, decide the host re-baseline first (record, caps, scorecard baseline) and then measure the split at 1024/4096 cells.
+
 **paused 2026-11-28 — M5 Max native inference hillclimb, Round 3 Step 3A stopped on owner instruction.**
 - Resume prompt: "resume the roadmap". First command: `cd ~/repos/tf && git status --short && git log -1 --oneline`.
 - Last accepted revision `083d299d9` (main matched origin/main at freeze). Qualification gates and the served frontier last passed on `75c17da23`; `252b28698` and `083d299d9` had unit/bench verification only — rerun `omlx-oracle-gate`, the four loop suites and quiet-host timings before any new performance claim.

@@ -13,6 +13,7 @@ REPO_NAMES = {
     "inkling-2-mini-nvfp4-xl-gguf": "Inkling-2-Mini-NVFP4-XL-GGUF",
     "inkling-2-mini-dflash2": "Inkling-2-Mini-DFlash2",
     "inkling-2-mini-ud-q4km-gguf": "Inkling-2-Mini-GGUF",
+    "inkling-2-mini-lookatmyquant": "Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB",
 }
 
 

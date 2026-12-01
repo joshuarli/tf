@@ -8,7 +8,8 @@ checkpoint. This checkout serves Inkling 2 Mini only.
 ## Requirements
 
 macOS on Apple Silicon with Xcode's Metal toolchain, and the exact Zig version
-in `.zig-version` (0.17.1).
+in `.zig-version` (0.17.1). CI installs the owned Zig release pinned
+in [the tools lock](.github/tools.lock.json).
 
 ## Install
 
@@ -34,9 +35,11 @@ the exact fetch and qualification commands are in the
 ## Checks
 
 ```sh
-zig build test
-zig build lint
+make test
+make lint
 ```
+
+`make test-ci` runs the host and scheduler tests without checkpoints.
 
 ## Docs
 

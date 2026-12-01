@@ -1,5 +1,8 @@
 # LookAtMyQuant 3.9+5.6 GB split
 
+This comparator lives on branch `exp/lamq-inkling-8gb` only; `main` stays at the pre-experiment tree.
+It is an 8 GB M1 Air experiment: how small a usable Inkling 2 Mini can run here.
+
 [`shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB`](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB)
 at revision [`5e4fec653bd6`](https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB/tree/5e4fec653bd6de51ff10bb5e1e11b4bdbe09fb45)
 is a 9.46 GB derivative of `thinkingmachines/Inkling-2-Mini`: trellis/NVFP4 weights plus a `inkling2-split-v2`

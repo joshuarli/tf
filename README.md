@@ -39,7 +39,9 @@ make test
 make lint
 ```
 
-`make test-ci` runs the host and scheduler tests without checkpoints.
+`make test-ci` runs the host and scheduler tests without checkpoints. Add the
+`macos-ci` label to a pull request or dispatch the workflows to run hosted
+Xcode checks. Release workflows can call the same jobs.
 
 ## Docs
 

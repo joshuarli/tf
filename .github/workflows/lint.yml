@@ -2,8 +2,9 @@ name: lint
 
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+  workflow_dispatch:
+  workflow_call:
 
 permissions: {}
 
@@ -17,6 +18,7 @@ defaults:
 
 jobs:
   lint:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos-ci')
     runs-on: xcode-27
     timeout-minutes: 30
     permissions:

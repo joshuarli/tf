@@ -194,7 +194,7 @@ Current items, campaign **M5 Max native inference**, slice Decision 17. Item spe
       Decision 17's 200 tok/s unmet); `disabled/ar` neutral (every 95% CI includes 1.0). Paired gated prefill curves
       show every `disabled/ar` and `spec/ar` 95% CI includes 1.0 (`b+c` plain 1,892 / 2,001 / 1,933 / 1,833 / 1,694
       tok/s at 1K–31.7K; `off` 1,538–1,616), so SC2's ~3% drafter prefill cost remains an unconfirmed hypothesis for P7.
-5i. A1, done on `lane/inkling-metal-aot` (`campaign/aot/verdict.md`, `phase_a..f.md`, `research.md`, `inventory.md`):
+5i. A1, done on `lane/inkling-metal-aot` (its records are not in this checkout):
     complete offline AOT compiler (`tf-inkling2-aotc`) and standalone native runner (`tf-inkling2-mini-aot`) for Inkling 2
     Mini oQ4e on M5 Max (`applegpu_g17s`), compiling all 94 Metal 4.1 / MPP TensorOps PSOs into `kernels.metallib` +
     `pipelines.mtlarchive` (`3.6–4.1 ms` archive load, `1.52–1.71 s` verified 5-thread `F_NOCACHE pread` + SHA-256 load
@@ -252,7 +252,6 @@ The original M1, M2, and close milestones used `zig build test test-golden`. Use
 
 **Disjoint ownership sets:**
 - `campaign/` (C, Q and H items, plus the F2 and I2 harness files): one writer at a time.
-- Flint: `zig/src/families/flint/`, `zig/src/native/flint.zig`, `zig/kernels/metal/flint/`, `zig/tests/flint/`, `zig/tests/contract/metal_flint*`.
 - Inkling 2 Mini: `zig/src/families/inkling2_loop/` (including its kernels and tests), `zig/src/native/inkling2_loop.zig`, `zig/src/native/inkling2_loop_host.zig`, `build.zig`, `campaign/parity/inkling2-mini/`.
 - Shared: `build.zig`, `zig/build/metal_*.zig`, the native registry, `zig/src/core/`, `zig/src/server/` and `zig/kernels/metal/core/`. One registration edit is folded into the item that needs it, and the parent merges these. Any other shared-core change is its own serial item. While it is open, it blocks the other workstream from touching core.
 
@@ -279,7 +278,7 @@ The owner made the first two decisions on 2026-11-21:
    - **Owner, 2026-11-21: Zig 0.17.1.** The owner upgraded the installed Zig and pinned 0.17.1. `build.zig` requires an exact `.zig-version` match, so the campaign tree sets `.zig-version` and `minimum_zig_version` to 0.17.1. The frozen baseline is `fa13df5d` with only those two lines overridden (`make -C campaign baseline-toolchain` applies the override and refuses any other diff), so the baseline and every candidate share one compiler.
 4. **Owner: the harness is tested with Pi.** Coding-agent serving checks drive the local server with `pi` 1.5.0 (H1). Use a campaign-local `PI_CODING_AGENT_DIR=campaign/pi/agent` with `PI_OFFLINE=1`, `PI_TELEMETRY=0`, `--no-extensions --no-mcp --no-skills -nc --no-session --mode json`. Never read or write `~/.pi`.
 5. **Owner: Inkling 2 Mini is the Inkling target.** That is `thinkingmachines/Inkling-2-Mini` at `ed40e7da625f594fc9c4990f5f66be24873c22d7`, `model_type: inkling2_loop`. Upstream's `zig/src/families/inkling2/` is Inkling 2 **Small**: CUDA/EXL3 only, about 394 GB, and not served. That makes Mini a new Metal family. Reuse the Small package's config, template and tokenizer code only where its tests show the contracts match.
-6. **Prescribed: base and baseline.** TensorFold stays the base: it is Apache-2.0, it serves Flint natively on Metal (#1177, merged), and it has in-tree NVFP4/FP8 readers and Metal kernels (`zig/src/core/nvfp4.zig`, `zig/src/core/quant/fp8.zig`, `zig/kernels/metal/drama3/nvfp4.metal`). The frozen Flint baseline is a build of `fa13df5d`. The Inkling baseline is the first qualified port (I3), labelled "first native port", never "upstream". Reverse only if a licensed, buildable alternative is shown to save a phase.
+6. **Prescribed: base and baseline.** TensorFold stays the base: it is Apache-2.0, it serves Flint natively on Metal (#1177, merged), and it has in-tree NVFP4/FP8 readers and Metal kernels (`zig/src/core/nvfp4.zig`, `zig/src/core/quant/fp8.zig`). The frozen Flint baseline is a build of `fa13df5d`. The Inkling baseline is the first qualified port (I3), labelled "first native port", never "upstream". Reverse only if a licensed, buildable alternative is shown to save a phase.
 7. **Prescribed: weights.** Weights go in `~/models/<repo-name>@<rev12>/`, pinned and verified by sha256:
    - Flint: `RecursiveSI/flint-int4@3b93f9053b530488405ae9fca51d4900d6ce21f0`, 22.6 GB.
    - Flint drafter: `incoai/Flint-DFlash2@39b0a7f7a12a14461b9eac8d90a9fcec24168889`, 0.8 GB.
@@ -559,7 +558,7 @@ I-items own the Inkling set. They may start code work parallel to F-items, and u
   Speculative output must equal the qualified target's greedy output on the same histories. Then add sampled mode: enumerable distributions, zero-probability cases, top-k/top-p, temperature, repetition penalty, and grammar constraints. Tune draft length from total measured cost.
   
   **Acceptance:** each model's speculation tests plus `make -C campaign bench MODE=drafter` within the speculation memory envelope.
-- **K1. Contract write-up:** record the contract changes listed under **Execution boundary**, and update `docs/supported-models.md` and the recipes.
+- **K1. Contract write-up:** record the contract changes listed under **Execution boundary**, and update `docs/recipes/inkling-2-mini.md`.
 
 #### P4: optimization
 
@@ -848,8 +847,7 @@ The shipping path stays native Zig/Metal with its existing C/Objective-C glue. A
 
 These references were verified on 2026-11-21:
 
-- **TensorFold.** Apache-2.0. Flint recipe at `docs/recipes/flint.md`. Flint native entry at `zig/src/native/flint.zig`. `--no-drafts` defined at `zig/src/server/cli.zig:88`. `ignore_eos` honoured at `zig/src/server/chat_generation.zig:82`. `tf-flint-run` registered at `zig/build/metal_targets.zig:283`. The Inkling 2 Small host package is wired at `build.zig:123`.
-- **Upstream receipts** in `docs/recipes/flint.md` come from an M5 Ultra with 256 GiB. They are not a baseline for this machine.
+- **TensorFold.** Apache-2.0. `--no-drafts` is defined at `zig/src/server/cli.zig:76`. `ignore_eos` is honoured through `zig/src/server/chat_generation.zig:53`.
 - **`buildlib.locks`:** `load_sources` and `fetch_input` (URL order, digest and size checks, atomic publish).
 - **Hugging Face pins:**
   - `Inkling-2-Mini` `model-00001-of-00001.safetensors`: sha256 `65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1`, 19,526,019,168 bytes.

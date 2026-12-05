@@ -41,8 +41,11 @@ make lint
 
 `make test-ci` runs the host tests that build on any OS, and every pull request
 runs it on Linux. `make test-host` adds the macOS scheduler tests; both run
-without checkpoints. Add the `macos-ci` label to a pull request or dispatch the
-workflows to run hosted Xcode checks. Release workflows can call the same jobs.
+without checkpoints. The hosted Xcode `ci` and `lint` jobs share a macOS runner
+pool, so pull requests run them only on request: add the `macos-ci` label
+(`gh pr edit <number> --add-label macos-ci`) or dispatch the workflows. Adding
+the label starts the jobs; later pushes rerun them while it stays. Release
+workflows can call the same jobs.
 
 ## Docs
 

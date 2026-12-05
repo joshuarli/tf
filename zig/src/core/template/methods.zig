@@ -452,15 +452,7 @@ pub fn callFunc(rt: *Rt, f: v.Func, pos: []const Value, kw: []const Kw) Error!Va
 }
 
 const Tm = extern struct { sec: c_int, min: c_int, hour: c_int, mday: c_int, mon: c_int, year: c_int, wday: c_int, yday: c_int, isdst: c_int, gmtoff: c_long, zone: ?[*:0]const u8 };
-const localtime_r = if (builtin.os.tag == .windows) localtimeWindows else struct {
-    extern "c" fn localtime_r(t: *const platform.c.time_t, out: *Tm) ?*Tm;
-}.localtime_r;
-/// The UCRT's localtime_s fills the nine ISO fields; gmtoff and zone are POSIX's and stay unset.
-extern "c" fn _localtime64_s(out: *Tm, t: *const i64) c_int;
-fn localtimeWindows(t: *const platform.c.time_t, out: *Tm) ?*Tm {
-    out.* = std.mem.zeroes(Tm);
-    return if (_localtime64_s(out, t) == 0) out else null;
-}
+extern "c" fn localtime_r(t: *const platform.c.time_t, out: *Tm) ?*Tm;
 extern "c" fn strftime(buf: [*]u8, max: usize, fmt: [*:0]const u8, tm: *const Tm) usize;
 
 /// datetime.now().strftime(): %f, %z and %Z are Python's own (naive time), the rest is the C library's.

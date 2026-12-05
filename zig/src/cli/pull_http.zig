@@ -59,8 +59,7 @@ pub fn timed(io: Io, address: *const net.IpAddress, via: ?route.Proxy, deadline:
         route.fail(io, .{ .connect_timeout = via });
         return error.Timeout;
     };
-    const SocketOps = if (builtin.os.tag == .windows) @import("pull_windows.zig") else Posix;
-    return connectWith(SocketOps, inner(io.userdata), address, limit_ms) catch |err| {
+    return connectWith(Posix, inner(io.userdata), address, limit_ms) catch |err| {
         if (err == error.Timeout) route.fail(io, .{ .connect_timeout = via });
         return err;
     };
@@ -137,11 +136,7 @@ fn lookup(userdata: ?*anyopaque, name: net.HostName, results: *Io.Queue(net.Host
 /// A socket read waits for bytes at most the stall timeout, then fails as timed out instead of waiting on.
 fn operate(userdata: ?*anyopaque, op: Io.Operation) Io.Cancelable!Io.Operation.Result {
     const available = if (op == .net_read) blk: {
-        if (builtin.os.tag != .windows) break :blk ready(op.net_read.socket_handle, route.settings.stall_s);
-        break :blk @import("pull_windows.zig").ready(inner(userdata), op.net_read.socket_handle, route.settings.stall_s) catch |err| switch (err) {
-            error.Canceled => return error.Canceled,
-            else => |e| return .{ .net_read = e },
-        };
+        break :blk ready(op.net_read.socket_handle, route.settings.stall_s);
     } else true;
     if (!available) {
         route.stalled();
@@ -301,5 +296,4 @@ const Posix = struct {
 test {
     _ = @import("pull_http_test.zig");
     _ = @import("pull_proxy_test.zig");
-    _ = @import("pull_windows_test.zig");
 }

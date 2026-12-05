@@ -91,7 +91,7 @@ test "checkpoint cache: final sweep reaches the index's nested shards and exclud
     try tmp.dir.createDirPath(t.io, "tensors");
     for ([_][]const u8{ "tensors/model-1.safetensors", "tensors/model-2.safetensors", "tensors/ple.safetensors" }) |name|
         try tmp.dir.writeFile(t.io, .{ .sub_path = name, .data = name });
-    if (@import("builtin").os.tag != .windows) try tmp.dir.symLink(t.io, "ple.safetensors", "tensors/alias.safetensors", .{});
+    try tmp.dir.symLink(t.io, "ple.safetensors", "tensors/alias.safetensors", .{});
     const ple = try tmp.dir.openFile(t.io, "tensors/ple.safetensors", .{});
     defer ple.close(t.io);
     const keep = [_]struct { file: struct { file: Io.File } }{.{ .file = .{ .file = ple } }};

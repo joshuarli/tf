@@ -350,19 +350,14 @@ test "auth cleanup on every initialization allocation failure" {
 
 /// The key file opened for reading, never through a link (tool_id_key.zig opens its key file the same way).
 pub fn openKeys(pathz: [*:0]const u8) !platform.c.fd_t {
-    if (builtin.os.tag != .windows) return posix.openatZ(posix.AT.FDCWD, pathz, .{ .ACCMODE = .RDONLY, .NOFOLLOW = true, .NONBLOCK = true }, 0);
-    const fd = platform.c.open(pathz, .{ .ACCMODE = .RDONLY });
-    return if (fd < 0) error.OpenFailed else fd;
+    return posix.openatZ(posix.AT.FDCWD, pathz, .{ .ACCMODE = .RDONLY, .NOFOLLOW = true, .NONBLOCK = true }, 0);
 }
 
 pub fn readKeys(fd: platform.c.fd_t, buf: []u8) !usize {
-    if (builtin.os.tag != .windows) return posix.read(fd, buf);
-    const n = platform.c.read(fd, buf.ptr, buf.len);
-    return if (n < 0) error.ReadFailed else @intCast(n);
+    return posix.read(fd, buf);
 }
 
 test "the key file: refused while others can read it, read at 0600, reread after an edit" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest; // refusal by mode bits; NTFS keeps access in ACLs
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -395,7 +390,6 @@ test "the key file: refused while others can read it, read at 0600, reread after
 }
 
 test "the key file refusal logs the path and the mode the file system reported, once at startup and once a reload" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest; // refusal by mode bits; NTFS keeps access in ACLs
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -438,7 +432,6 @@ test "the key file refusal logs the path and the mode the file system reported, 
 }
 
 test "a request's key label outlives a reload of the key file" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest; // refusal by mode bits; NTFS keeps access in ACLs
     const gpa = std.testing.allocator;
     const io = std.testing.io;
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -487,7 +480,6 @@ test "security: every System One alias requires a key" {
 }
 
 test "security: key files cannot be written by another user" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest;
     const a = std.testing.allocator;
     const io = std.testing.io;
     var tmp = std.testing.tmpDir(.{});

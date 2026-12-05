@@ -306,8 +306,7 @@ test "pull proxy: HTTPS_PROXY carries an https hub request, and a refusal says w
         try std.testing.expectEqual(@as(u8, 1), r.code);
         try std.testing.expect(https_proxy.saw("CONNECT hub.test:8443 HTTP/1.1"));
         try std.testing.expectEqual(@as(usize, 0), http_proxy.count);
-        const name = if (@import("builtin").os.tag == .windows) "https_proxy" else "HTTPS_PROXY";
-        const says = try std.fmt.allocPrint(a, "the proxy http://127.0.0.1:{d} (from {s}) {s}", .{ ps.port(), name, c[1] });
+        const says = try std.fmt.allocPrint(a, "the proxy http://127.0.0.1:{d} (from HTTPS_PROXY) {s}", .{ ps.port(), c[1] });
         if (std.mem.indexOf(u8, r.err, says) == null) {
             std.debug.print("pull said: {s}\n", .{r.err});
             return error.TestUnexpectedResult;

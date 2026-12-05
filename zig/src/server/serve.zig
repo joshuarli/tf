@@ -399,7 +399,6 @@ test "the targets are the hard limit, or the fallbacks under an unlimited one" {
 }
 
 test "the raise lifts a low soft limit, and a second raise does nothing" {
-    if (@import("builtin").os.tag == .windows) return error.SkipZigTest; // no descriptor limits to raise
     const before = try posix.getrlimit(.NOFILE);
     defer posix.setrlimit(.NOFILE, before) catch {};
     if (@as(u64, @intCast(before.max)) <= 256) return error.SkipZigTest;

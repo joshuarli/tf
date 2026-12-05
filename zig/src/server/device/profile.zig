@@ -22,10 +22,10 @@ pub const Doc = struct {
     support: support.Support,
 };
 
-/// ~/.tensorfold/device.json (HOME, or USERPROFILE on Windows); null when neither is set.
+/// ~/.tensorfold/device.json (HOME); null when neither is set.
 pub fn path(a: Allocator, env: ?*const std.process.Environ.Map) !?[]const u8 {
     const e = env orelse return null;
-    const home = e.get("HOME") orelse e.get("USERPROFILE") orelse return null;
+    const home = e.get("HOME") orelse return null;
     if (home.len == 0) return null;
     return try std.fs.path.join(a, &.{ home, ".tensorfold", "device.json" });
 }

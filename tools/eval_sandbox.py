@@ -2,17 +2,13 @@
 import contextlib
 import json
 import os
+import resource
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
-
-try:
-    import resource
-except ImportError:  # Windows has no rlimits, so it gets no sandbox
-    resource = None
 
 POLL_S = 0.1  # how often the parent checks the clock and the program's memory
 FILE_BYTES = 16 << 20  # the largest file the program may write, its captured output included
@@ -116,8 +112,6 @@ class Sandbox:
     @classmethod
     def detect(cls, unsafe: bool = False, warn=print, **limits) -> "Sandbox":
         """The host's sandbox; without one, a warning and then a refusal unless unsafe is set."""
-        if resource is None:
-            raise SandboxUnavailable("this platform has no rlimits, so model code cannot run under limits")
         if sys.platform == "darwin" and shutil.which("sandbox-exec"):
             return cls("sandbox-exec", [shutil.which("sandbox-exec"), "-p"], **limits)
         flags = unshare_flags() if sys.platform.startswith("linux") else None

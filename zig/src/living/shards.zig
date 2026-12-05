@@ -52,7 +52,7 @@ pub fn Io(comptime core: type) type {
                 // the MTP head's expert in the index: grown with the model's own, zero neurons
                 bytes += try expert(F, arena, &files, &edits, m.base, own, neurons, d, &zs, z);
             };
-            // the replacements own their bytes (arena copies): unmap first, as Windows will not replace a mapped file
+            // the replacements own their bytes (arena copies): unmap first so no mapping outlives the files it replaces
             files.close();
             mapped = false;
             try se.save_guard.begin(io, dir);

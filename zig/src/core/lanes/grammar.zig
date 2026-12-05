@@ -70,7 +70,6 @@ pub fn swapLibrary(f: ?Fns) ?Fns {
 /// The library's file name, for the refusal when it cannot be loaded.
 pub const library = switch (builtin.os.tag) {
     .macos => "libtfgrammar.dylib",
-    .windows => "tfgrammar.dll",
     else => "libtfgrammar.so",
 };
 

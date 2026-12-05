@@ -70,7 +70,7 @@ fn run(cases: []const Case, mode: Mode, record: bool) ![][]u32 {
     var recorder = try rec.Recorder.init(gpa, io, dir, &.{ 30, 31 });
     recorder.floor = 0;
     defer recorder.deinit();
-    if (mode.planted) |p| recorder.space.symLink(io, p[0], p[1], .{}) catch |e| return if (e == error.PermissionDenied and @import("builtin").os.tag == .windows) error.SkipZigTest else e; // symlinks need privilege on Windows
+    if (mode.planted) |p| try recorder.space.symLink(io, p[0], p[1], .{});
     const inner = if (mode.batched) target.batched() else if (mode.chunks > 0) target.stepped() else target.backend();
     var recorded = try rec.Recorded.init(inner, &recorder);
     var clock: fake.FixedClock = .{};
@@ -210,8 +210,7 @@ test "each recorder makes its own new folder: two in one folder, and a link wher
     const first = try std.fmt.allocPrint(gpa, "{d}-0", .{platform.c.getpid()});
     defer gpa.free(first);
     var abuf: [64]u8 = undefined;
-    tmp.dir.symLink(io, try std.fmt.bufPrint(&abuf, "../{s}", .{away.sub_path}), first, .{ .is_directory = true }) catch |e|
-        return if (e == error.PermissionDenied and @import("builtin").os.tag == .windows) error.SkipZigTest else e; // symlinks need privilege on Windows
+    try tmp.dir.symLink(io, try std.fmt.bufPrint(&abuf, "../{s}", .{away.sub_path}), first, .{ .is_directory = true });
     var one = try rec.Recorder.init(gpa, io, dir, &.{1});
     defer one.deinit();
     var two = try rec.Recorder.init(gpa, io, dir, &.{1});

@@ -1,12 +1,11 @@
 //! A test body run in a forked child, so a panic in the code under test fails that test instead of the whole binary.
 const std = @import("std");
-const builtin = @import("builtin");
 
 pub const Outcome = enum { passed, failed, panicked, hung };
 
 /// `body(args)` in a child: passed, failed (an error, named on stderr), panicked (a signal) or hung (60 s, killed).
-pub fn run(comptime body: anytype, args: anytype) error{ SkipZigTest, ForkFailed }!Outcome {
-    return if (comptime builtin.os.tag == .windows) error.SkipZigTest else child(body, args);
+pub fn run(comptime body: anytype, args: anytype) error{ForkFailed}!Outcome {
+    return child(body, args);
 }
 
 fn child(comptime body: anytype, args: anytype) error{ForkFailed}!Outcome {

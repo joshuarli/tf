@@ -1,4 +1,4 @@
-//! Each OS's raw readings as a Machine: macOS sysctl text, Linux's /proc and /sys files, Windows' DXGI and registry.
+//! Each OS's raw readings as a Machine: macOS sysctl text, Linux's /proc and /sys files.
 const std = @import("std");
 const machine = @import("machine.zig");
 const Allocator = std.mem.Allocator;
@@ -147,48 +147,6 @@ fn gfxTarget(a: Allocator, props: []const u8) ?[]const u8 {
         return std.fmt.allocPrint(a, "gfx{d}{x}{x}", .{ v / 10000, (v / 100) % 100, v % 100 }) catch null;
     }
     return null;
-}
-
-/// One adapter as DXGI lists it (IDXGIAdapter1::GetDesc1), its description already UTF-8.
-pub const Adapter = struct { name: []const u8, vendor: u32, device: u32, memory: u64 = 0, software: bool = false };
-
-pub const WindowsReadings = struct {
-    /// The registry's ProcessorNameString.
-    cpu: []const u8 = "",
-    /// The registry's CurrentBuild ("26100").
-    build: []const u8 = "",
-    cores: u32 = 0,
-    ram: u64 = 0,
-    adapters: []const Adapter = &.{},
-};
-
-pub fn windows(a: Allocator, arch: []const u8, r: WindowsReadings) !Machine {
-    var m: Machine = .{ .os = .windows, .arch = arch, .cpu = try a.dupe(u8, std.mem.trim(u8, r.cpu, " ")), .os_version = r.build, .cores = r.cores, .ram = r.ram };
-    var gpus: std.ArrayList(Gpu) = .empty;
-    for (r.adapters) |d| {
-        if (d.software) continue; // the Basic Render Driver
-        const vendor = switch (d.vendor) {
-            0x10de => machine.Vendor.nvidia,
-            0x1002 => machine.Vendor.amd,
-            0x8086 => machine.Vendor.intel,
-            else => continue, // remote and virtual display adapters
-        };
-        const pci = try std.fmt.allocPrint(a, "{x:0>4}:{x:0>4}", .{ d.vendor, d.device });
-        // a twin entry for one card (one adapter per output on some drivers) is listed once
-        const twin = for (gpus.items) |g| {
-            if (std.mem.eql(u8, g.pci, pci) and std.mem.eql(u8, g.name, d.name) and g.memory == d.memory) break true;
-        } else false;
-        if (twin) continue;
-        var g: Gpu = .{ .vendor = vendor, .name = try a.dupe(u8, d.name), .pci = pci, .memory = d.memory };
-        if (vendor == .nvidia) {
-            if (g.name.len == 0) g.name = machine.pciName(pci) orelse "NVIDIA GPU";
-            g = machine.withTable(g);
-            if (g.unified) g.memory = 0; // an integrated GB10's small dedicated carve-out is not its memory
-        }
-        try gpus.append(a, g);
-    }
-    m.gpus = gpus.items;
-    return m;
 }
 
 fn pair(line: []const u8, sep: u8) ?[2][]const u8 {

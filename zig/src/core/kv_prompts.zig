@@ -151,7 +151,6 @@ pub fn sharing() error{BadKvShare}!usize {
 const testing = std.testing;
 
 test "TF_KV_SHARE: unset, empty or whitespace-only text keeps copies, a count keeps its meaning, other text is refused" {
-    if (comptime @import("builtin").os.tag == .windows) return error.SkipZigTest;
     const env = @import("sys").env;
     const name = "TF_KV_SHARE";
     const before = if (std.c.getenv(name)) |v| try testing.allocator.dupeSentinel(u8, std.mem.span(v), 0) else null;

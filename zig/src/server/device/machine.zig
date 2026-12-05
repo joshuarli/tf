@@ -1,7 +1,7 @@
 //! The machine a `tensorfold device` scan finds: OS, CPU, RAM and GPUs; never a serial, host or user name, or path.
 const std = @import("std");
 
-pub const Os = enum { macos, linux, windows, other };
+pub const Os = enum { macos, linux, other };
 pub const Vendor = enum { nvidia, amd, intel, apple, other };
 /// Where a GPU's facts came from: the OS's own listing, the known-card table below, or the GPU's driver.
 pub const Source = enum { os, table, driver };
@@ -197,17 +197,11 @@ pub fn platform(m: Machine) ?[]const u8 {
     return null;
 }
 
-/// The OS as a person names it: "macOS 27.2", "Windows 11 (build 26100)", "Ubuntu 24.04.5 LTS".
+/// The OS as a person names it: "macOS 27.2", "Ubuntu 24.04.5 LTS".
 pub fn osName(buf: []u8, m: Machine) []const u8 {
     const v = m.os_version;
     return switch (m.os) {
         .macos => std.fmt.bufPrint(buf, "macOS{s}{s}", .{ if (v.len > 0) " " else "", v }) catch "macOS",
-        .windows => blk: {
-            const build = std.fmt.parseInt(u32, v, 10) catch 0;
-            const name = if (build >= 22000) "Windows 11" else if (build > 0) "Windows 10" else "Windows";
-            if (build == 0) break :blk name;
-            break :blk std.fmt.bufPrint(buf, "{s} (build {d})", .{ name, build }) catch name;
-        },
         .linux => if (v.len > 0) (std.fmt.bufPrint(buf, "{s}{s}", .{ v, if (m.wsl) " (WSL)" else "" }) catch v) else if (m.wsl) "Linux (WSL)" else "Linux",
         .other => if (v.len > 0) v else "an OS TensorFold does not build for",
     };

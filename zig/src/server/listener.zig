@@ -37,11 +37,10 @@ pub const Listener = struct {
         return .{ .fd = fd };
     }
 
-    pub const UnixError = error{ Unsupported, NameTooLong, NoSpaceLeft, NoParentDirectory, ParentWritableByOthers, SocketFailed, PathExists, AccessDenied, BindFailed, ListenFailed };
+    pub const UnixError = error{ NameTooLong, NoSpaceLeft, NoParentDirectory, ParentWritableByOthers, SocketFailed, PathExists, AccessDenied, BindFailed, ListenFailed };
 
     /// An owner-only Unix socket; refuses an existing path and a parent others can write to unless sticky.
     pub fn openUnix(path: [:0]const u8) UnixError!Listener {
-        if (comptime platform.windows) return error.Unsupported;
         const c = platform.c;
         var addr: c.sockaddr.un = .{ .path = undefined };
         if (path.len == 0 or path.len >= addr.path.len) return error.NameTooLong;
@@ -129,7 +128,7 @@ pub const Listener = struct {
     pub fn close(l: Listener) void {
         _ = posix.system.shutdown(l.fd, posix.SHUT.RDWR);
         _ = posix.system.close(l.fd);
-        if (!platform.windows) if (l.unix_path) |path| {
+        if (l.unix_path) |path| {
             const now = fileId(path) orelse return;
             if (std.mem.eql(u64, &now, &l.unix_file)) _ = platform.c.unlink(path);
         };
@@ -143,13 +142,11 @@ fn fileId(path: [:0]const u8) ?[2]u64 {
 }
 
 fn peerIsOwner(fd: posix.socket_t) bool {
-    if (comptime platform.windows) return false;
     return peerUid(fd) == std.c.geteuid();
 }
 
 /// The effective user ID of a Unix socket's peer (SO_PEERCRED on Linux, getpeereid on macOS); null when unknown.
 fn peerUid(fd: posix.socket_t) ?std.c.uid_t {
-    if (comptime platform.windows) return null;
     if (comptime builtin.os.tag == .linux) {
         var cred: extern struct { pid: i32, uid: u32, gid: u32 } = undefined;
         var len: posix.socklen_t = @sizeOf(@TypeOf(cred));
@@ -235,12 +232,10 @@ test "accepted IPv4 and IPv6 TCP streams disable Nagle for incremental responses
         if (posix.errno(posix.system.connect(client, &storage.any, len)) != .SUCCESS) return error.ConnectFailed;
         const accepted = acceptWithin(listener, 2000) orelse return error.AcceptFailed;
         defer _ = posix.system.close(accepted.fd);
-        if (!platform.windows) { // sys wraps no getsockopt to read the option back on Windows
-            var value: c_int = 0;
-            var size: posix.socklen_t = @sizeOf(c_int);
-            try std.testing.expect(std.c.getsockopt(accepted.fd, posix.IPPROTO.TCP, posix.TCP.NODELAY, &value, &size) == 0);
-            try std.testing.expect(value != 0);
-        }
+        var value: c_int = 0;
+        var size: posix.socklen_t = @sizeOf(c_int);
+        try std.testing.expect(std.c.getsockopt(accepted.fd, posix.IPPROTO.TCP, posix.TCP.NODELAY, &value, &size) == 0);
+        try std.testing.expect(value != 0);
     }
 }
 
@@ -273,7 +268,6 @@ test "the accepted-stream test stops when no usable connection arrives" {
 }
 
 test "a Unix socket listener is owner-only, accepts its owner, refuses an existing path and removes only its own path" {
-    if (platform.windows) return error.SkipZigTest;
     const c = platform.c;
     var buf: [64]u8 = undefined;
     const path = try std.fmt.bufPrintSentinel(&buf, "/tmp/tf-listener-{d}.sock", .{c.getpid()}, 0);
@@ -299,7 +293,6 @@ test "a Unix socket listener is owner-only, accepts its owner, refuses an existi
 }
 
 test "a Unix socket is refused in a directory others can write to, and close leaves a path that replaced it" {
-    if (platform.windows) return error.SkipZigTest;
     const c = platform.c;
     var dir_buf: [64]u8 = undefined;
     const dir = try std.fmt.bufPrintSentinel(&dir_buf, "/tmp/tf-listener-dir-{d}", .{c.getpid()}, 0);

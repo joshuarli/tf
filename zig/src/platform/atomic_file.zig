@@ -87,13 +87,7 @@ pub fn discardStale(io: std.Io, dir: []const u8, only: ?[]const u8) void {
         if (entry.kind != .file) continue;
         const staged = stagedBy(entry.name) orelse continue;
         if (only) |file| if (!std.mem.eql(u8, staged.file, file)) continue;
-        const stale = if (platform.windows) blk: {
-            // no portable way to ask whether a pid lives: a day-old temporary is stale
-            const cutoff = std.Io.Clock.real.now(io).subDuration(.{ .nanoseconds = 86_400 * std.time.ns_per_s });
-            const st = d.statFile(io, entry.name, .{}) catch continue;
-            break :blk st.mtime.nanoseconds < cutoff.nanoseconds;
-        } else writerGone(staged.pid);
-        if (stale) d.deleteFile(io, entry.name) catch {};
+        if (writerGone(staged.pid)) d.deleteFile(io, entry.name) catch {};
     }
 }
 
@@ -117,7 +111,6 @@ fn decimal(text: []const u8) bool {
 }
 
 fn writerGone(pid: i32) bool {
-    if (platform.windows) return false; // discardStale uses the age fallback there
     if (platform.c.kill(pid, @fromBackingInt(@intCast(0))) == 0) return false;
     return platform.c.errno(-1) == .SRCH;
 }

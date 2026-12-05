@@ -1,6 +1,5 @@
 //! Real planted proc files through the Linux reader and the existing governor and cache operations.
 const std = @import("std");
-const builtin = @import("builtin");
 const mp = @import("memory_pressure.zig");
 const linux = @import("sys").memory_policy.linux_pressure;
 const pc = @import("prompt_cache.zig");
@@ -24,7 +23,6 @@ fn plant(dir: std.Io.Dir, p: []const u8, m: []const u8) !void {
 }
 
 test "memory pressure: a normally budgeted Linux host at low MemAvailable stays normal" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest;
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const root = try tmp.dir.realPathFileAlloc(io, ".", a);
@@ -41,7 +39,6 @@ test "memory pressure: a normally budgeted Linux host at low MemAvailable stays 
 }
 
 test "memory pressure: Linux planted files classify PSI boundaries and retain available-memory diagnostics" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest;
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const root = try tmp.dir.realPathFileAlloc(io, ".", a);
@@ -73,7 +70,6 @@ test "memory pressure: Linux planted files classify PSI boundaries and retain av
 }
 
 test "memory pressure: Linux malformed, missing, truncated and oversized proc files never reuse a prior level" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest;
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const root = try tmp.dir.realPathFileAlloc(io, ".", a);
@@ -120,7 +116,6 @@ test "memory pressure: Linux is explicitly enabled while macOS and disabled/unsu
     }
     try std.testing.expectEqualDeep(mp.Settings.fromText(null, null), mp.Settings.forOs(.macos, null, null).?);
     try std.testing.expect(mp.Settings.forOs(.macos, "off", null) == null);
-    try std.testing.expect(mp.Settings.forOs(.windows, "1", null) == null);
     try std.testing.expect(mp.Governor.fromEnv() == null);
 }
 
@@ -135,7 +130,6 @@ const Files = struct {
 };
 
 test "memory pressure: planted Linux pressure sheds optional state, protects borrowed state, recovers without flapping" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest;
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const root = try tmp.dir.realPathFileAlloc(io, ".", a);

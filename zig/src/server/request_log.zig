@@ -54,7 +54,6 @@ pub fn append(a: Allocator, path: []const u8, body: Value) void {
 
 /// A regular file no one but its owner can read or write: a name in a shared directory can be someone else's file.
 pub fn private(fd: platform.c.fd_t) bool {
-    if (builtin.os.tag == .windows) return true; // NTFS keeps access in ACLs, not mode bits
     const m = meta(fd, null) orelse return false;
     return m.mode & 0o170000 == 0o100000 and m.mode & 0o077 == 0;
 }
@@ -83,10 +82,8 @@ test "the request log is created owner-only and keeps image URLs and cache salts
     try body.put(a, "messages", .{ .array = try a.dupe(Value, &.{ .{ .object = part }, file }) });
     try body.put(a, "cache_salt", .{ .string = "tenant-secret-salt" });
     append(a, path, .{ .object = body });
-    if (comptime @import("builtin").os.tag != .windows) { // Windows files have no mode bits
-        const st = try std.Io.Dir.cwd().statFile(std.testing.io, path, .{}); // Linux's libc has no stat for std.c
-        try std.testing.expectEqual(@as(u32, 0o600), @as(u32, @intCast(st.permissions.toMode())) & 0o777);
-    }
+    const st = try std.Io.Dir.cwd().statFile(std.testing.io, path, .{}); // Linux's libc has no stat for std.c
+    try std.testing.expectEqual(@as(u32, 0o600), @as(u32, @intCast(st.permissions.toMode())) & 0o777);
     const text = try std.Io.Dir.cwd().readFileAlloc(std.testing.io, path, a, .limited(1 << 16));
     try std.testing.expect(std.mem.indexOf(u8, text, "<redacted>") != null);
     try std.testing.expect(std.mem.indexOf(u8, text, "example.test") == null);
@@ -140,7 +137,6 @@ test "a log others can read, or a symbolic link, gets no requests; the owner's o
     const log_level = std.testing.log_level;
     std.testing.log_level = .err;
     defer std.testing.log_level = log_level;
-    if (builtin.os.tag == .windows) return error.SkipZigTest; // refusal by mode bits and links; NTFS keeps access in ACLs
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

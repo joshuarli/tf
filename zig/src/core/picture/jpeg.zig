@@ -17,7 +17,7 @@ const needs = "JPEG images need libjpeg-turbo " ++ pinned ++ " (libturbojpeg)";
 pub const missing = @import("sys").optional_libraries.spec(.jpeg).message;
 pub const wrong_version = needs ++ "; the library has another release, whose pixels can differ; " ++ @import("sys").optional_libraries.spec(.jpeg).message;
 
-const library = if (builtin.os.tag == .macos) "libturbojpeg.0.dylib" else if (builtin.os.tag == .windows) "turbojpeg.dll" else "libturbojpeg.so.0";
+const library = if (builtin.os.tag == .macos) "libturbojpeg.0.dylib" else "libturbojpeg.so.0";
 
 // TurboJPEG 3's enums: an init type, pixel formats, parameters and error codes
 const init_decompress = 1;
@@ -104,12 +104,9 @@ fn open(io: std.Io, a: Allocator, path: []const u8) ?Loaded {
 
 /// The version string libjpeg-turbo builds into every binary ("libjpeg-turbo version X (build Y)") equals the pin.
 fn versionIs(io: std.Io, a: Allocator, symbol: *const anyopaque) bool {
-    var path: [1100]u8 = undefined;
-    const file = if (comptime builtin.os.tag == .windows) platform.libraryOf(symbol, &path) orelse return false else blk: {
-        var info: DlInfo = undefined;
-        if (dladdr(symbol, &info) == 0) return false;
-        break :blk std.mem.span(info.fname orelse return false);
-    };
+    var info: DlInfo = undefined;
+    if (dladdr(symbol, &info) == 0) return false;
+    const file = std.mem.span(info.fname orelse return false);
     const bytes = std.Io.Dir.cwd().readFileAlloc(io, file, a, .limited(64 << 20)) catch return false;
     defer a.free(bytes);
     return versionOf(bytes) != null and std.mem.eql(u8, versionOf(bytes).?, pinned);

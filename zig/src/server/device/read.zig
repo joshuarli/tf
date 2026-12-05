@@ -1,4 +1,4 @@
-//! The quick scan: what the OS lists without any GPU driver (sysctl, /proc and /sys, DXGI and the registry).
+//! The quick scan: what the OS lists without any GPU driver (sysctl, /proc and /sys).
 const std = @import("std");
 const builtin = @import("builtin");
 const sys = @import("sys");
@@ -13,7 +13,6 @@ pub fn quick(a: Allocator, io: std.Io) !machine.Machine {
     return switch (builtin.os.tag) {
         .macos => parse.macos(a, arch, try macosText(a)),
         .linux => parse.linux(a, arch, try linuxTexts(a, io)),
-        .windows => parse.windows(a, arch, try windowsReadings(a)),
         else => .{ .os = .other, .arch = arch, .ram = std.process.totalSystemMemory() catch 0 },
     };
 }
@@ -95,79 +94,4 @@ fn text(a: Allocator, io: std.Io, path: []const u8) []const u8 {
     var buf: [4096]u8 = undefined;
     var r = file.readerStreaming(io, &buf);
     return r.interface.allocRemaining(a, .limited(1 << 20)) catch "";
-}
-
-const win = struct {
-    const HKEY = std.os.windows.HKEY;
-    const GUID = std.os.windows.GUID;
-    const hklm = std.os.windows.HKEY_LOCAL_MACHINE;
-    const rrf_rt_reg_sz: u32 = 0x2;
-    extern "advapi32" fn RegGetValueW(key: HKEY, sub: [*:0]const u16, value: [*:0]const u16, flags: u32, kind: ?*u32, data: ?*anyopaque, size: ?*u32) callconv(.winapi) i32;
-
-    /// DXGI_ADAPTER_DESC1.
-    const Desc = extern struct {
-        description: [128]u16,
-        vendor: u32,
-        device: u32,
-        subsys: u32,
-        revision: u32,
-        dedicated_video: usize,
-        dedicated_system: usize,
-        shared_system: usize,
-        luid_low: u32,
-        luid_high: i32,
-        flags: u32,
-    };
-    /// IDXGIFactory1 {770aae78-f26f-4dba-a829-253c83d1b387}.
-    const iid_factory1: GUID = .{ .Data1 = 0x770aae78, .Data2 = 0xf26f, .Data3 = 0x4dba, .Data4 = .{ 0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87 } };
-    const Create = *const fn (*const GUID, *?*anyopaque) callconv(.winapi) i32;
-    /// A COM object: its vtable's entries (Release 2, IDXGIFactory1's EnumAdapters1 12, IDXGIAdapter1's GetDesc1 10).
-    const Com = extern struct { vtable: [*]const *const anyopaque };
-    const Release = *const fn (*Com) callconv(.winapi) u32;
-    const EnumAdapters1 = *const fn (*Com, u32, *?*Com) callconv(.winapi) i32;
-    const GetDesc1 = *const fn (*Com, *Desc) callconv(.winapi) i32;
-
-    fn regString(a: Allocator, comptime sub: []const u8, comptime value: []const u8) []const u8 {
-        var buf: [256]u16 = undefined;
-        var size: u32 = @sizeOf(@TypeOf(buf));
-        const sub_w = std.unicode.utf8ToUtf16LeStringLiteral(sub);
-        const value_w = std.unicode.utf8ToUtf16LeStringLiteral(value);
-        if (RegGetValueW(hklm, sub_w, value_w, rrf_rt_reg_sz, null, &buf, &size) != 0 or size < 2) return "";
-        const units = std.mem.sliceTo(buf[0 .. size / 2], 0);
-        return std.unicode.utf16LeToUtf8Alloc(a, units) catch "";
-    }
-
-    /// Every adapter DXGI lists, present ones only (the registry also keeps removed cards' keys).
-    fn adapters(a: Allocator) ![]const parse.Adapter {
-        var lib = sys.DynLib.openRestricted("dxgi.dll") catch return &.{};
-        defer lib.close();
-        const create = lib.lookup(Create, "CreateDXGIFactory1") orelse return &.{};
-        var raw: ?*anyopaque = null;
-        if (create(&iid_factory1, &raw) < 0) return &.{};
-        const factory: *Com = @ptrCast(@alignCast(raw orelse return &.{}));
-        defer _ = @as(Release, @ptrCast(factory.vtable[2]))(factory);
-        var out: std.ArrayList(parse.Adapter) = .empty;
-        var i: u32 = 0;
-        while (i < 16) : (i += 1) {
-            var adapter: ?*Com = null;
-            if (@as(EnumAdapters1, @ptrCast(factory.vtable[12]))(factory, i, &adapter) < 0) break;
-            const ad = adapter orelse break;
-            defer _ = @as(Release, @ptrCast(ad.vtable[2]))(ad);
-            var d: Desc = undefined;
-            if (@as(GetDesc1, @ptrCast(ad.vtable[10]))(ad, &d) < 0) continue;
-            const name = std.unicode.utf16LeToUtf8Alloc(a, std.mem.sliceTo(&d.description, 0)) catch "";
-            try out.append(a, .{ .name = name, .vendor = d.vendor, .device = d.device, .memory = d.dedicated_video, .software = (d.flags & 2) != 0 });
-        }
-        return out.items;
-    }
-};
-
-fn windowsReadings(a: Allocator) !parse.WindowsReadings {
-    return .{
-        .cpu = win.regString(a, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString"),
-        .build = win.regString(a, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "CurrentBuild"),
-        .cores = @intCast(@min(std.Thread.getCpuCount() catch 0, 1 << 16)),
-        .ram = std.process.totalSystemMemory() catch 0,
-        .adapters = try win.adapters(a),
-    };
 }

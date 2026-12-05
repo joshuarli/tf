@@ -30,8 +30,6 @@ const Fns = struct {
 /// Beside the server (zig-out/native/lib, where `zig build video` installs it), then the loader's own search path.
 const names: []const [:0]const u8 = if (builtin.os.tag == .macos)
     &.{ "@executable_path/../lib/libtfvideo.dylib", "libtfvideo.dylib" }
-else if (builtin.os.tag == .windows)
-    &.{"tfvideo.dll"}
 else
     &.{"libtfvideo.so"};
 

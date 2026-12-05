@@ -132,13 +132,6 @@ pub fn key(peer: std.Io.net.IpAddress) [16]u8 {
 }
 
 fn nonblocking(fd: posix.socket_t) bool {
-    if (platform.windows) {
-        const ws = struct {
-            extern "ws2_32" fn ioctlsocket(socket: usize, cmd: i32, arg: *u32) callconv(.winapi) i32;
-        };
-        var one: u32 = 1;
-        return ws.ioctlsocket(@bitCast(fd), @bitCast(@as(u32, 0x8004667e)), &one) == 0;
-    }
     const c = platform.c;
     const flags = c.fcntl(fd, c.F.GETFL);
     const flag: c_int = @bitCast(@as(u32, @bitCast(c.O{ .NONBLOCK = true })));

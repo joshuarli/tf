@@ -36,8 +36,7 @@ pub fn finish(io: std.Io, dir: []const u8) !void {
     };
 }
 fn syncDir(dir: std.Io.Dir, io: std.Io) !void {
-    // Windows cannot flush a folder via a file handle (the marker itself is synced); on Linux d must not be O_PATH
-    if (@import("builtin").os.tag == .windows) return;
+    // on Linux d must not be O_PATH
     const handle: std.Io.File = .{ .handle = dir.handle, .flags = .{ .nonblocking = false } };
     try handle.sync(io);
 }

@@ -73,7 +73,6 @@ fn refusal(a: Allocator, path: []const u8) ![]const u8 {
 }
 
 test "a key file that is missing, locked, a link, a folder, open to others, short or long is refused by name, unechoed" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest; // mode bits and links; NTFS keeps access in ACLs
     try @import("test_permissions.zig").skipIfRoot();
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -115,7 +114,6 @@ test "a key file that is missing, locked, a link, a folder, open to others, shor
 }
 
 test "the same key file gives the same key on every load, one line ending dropped, and a blank setting gives none" {
-    if (builtin.os.tag == .windows) return error.SkipZigTest; // the files are made owner-only by mode bits
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

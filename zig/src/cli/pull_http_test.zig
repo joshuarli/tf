@@ -3,7 +3,7 @@ const http = @import("pull_http.zig");
 const Io = std.Io;
 const net = Io.net;
 const Error = net.IpAddress.ConnectError;
-const fake_handle: net.Socket.Handle = if (@import("builtin").os.tag == .windows) @ptrFromInt(7) else 7;
+const fake_handle: net.Socket.Handle = 7;
 
 const Fake = struct {
     var first: std.posix.E = .INTR;
@@ -126,14 +126,12 @@ test "pull connect: real TCP returns a blocking close-on-exec socket and preserv
     defer stream.close(io);
     const accepted = try server.accept(io);
     defer accepted.close(io);
-    if (@import("builtin").os.tag != .windows) {
-        const c = std.c;
-        const flags = c.fcntl(stream.socket.handle, c.F.GETFL);
-        const nonblock: c_int = @bitCast(@as(u32, @bitCast(c.O{ .NONBLOCK = true })));
-        try std.testing.expect(flags >= 0 and flags & nonblock == 0);
-        const fd_flags = c.fcntl(stream.socket.handle, c.F.GETFD);
-        try std.testing.expect(fd_flags >= 0 and fd_flags & c.FD_CLOEXEC != 0);
-    }
+    const c = std.c;
+    const flags = c.fcntl(stream.socket.handle, c.F.GETFL);
+    const nonblock: c_int = @bitCast(@as(u32, @bitCast(c.O{ .NONBLOCK = true })));
+    try std.testing.expect(flags >= 0 and flags & nonblock == 0);
+    const fd_flags = c.fcntl(stream.socket.handle, c.F.GETFD);
+    try std.testing.expect(fd_flags >= 0 and fd_flags & c.FD_CLOEXEC != 0);
     try std.testing.expect(stream.socket.address.getPort() != 0);
     var refused = try loopback.listen(io, .{});
     const closed_address = refused.socket.address;

@@ -192,7 +192,7 @@ fn missing(a: Allocator, m: Machine, what: []const u8) ![]const u8 {
     if (m.wsl) return std.fmt.allocPrint(a, "{s}: under WSL 2 GPUs show only to their driver, so run `tensorfold device`", .{what});
     for (m.gpus) |g| {
         const other: []const u8 = switch (g.vendor) {
-            .nvidia => "a CUDA build (the Linux release, or the Windows source build)",
+            .nvidia => "a CUDA build (the Linux release)",
             .amd => "a HIP build (-Dhip=true)",
             .intel => "an XPU build",
             .apple => "the macOS release (Metal)",

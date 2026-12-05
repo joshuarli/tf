@@ -20,7 +20,6 @@ const Stat = extern struct {
 extern "c" fn statvfs(path: [*:0]const u8, result: *Stat) c_int;
 
 pub fn available(dir: [:0]const u8) ?u64 {
-    if (builtin.os.tag == .windows) return platform.c.diskAvailable(dir);
     var stat: Stat = undefined;
     if (statvfs(dir, &stat) != 0) return null;
     return std.math.mul(u64, stat.frsize, stat.bavail) catch null;

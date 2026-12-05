@@ -300,7 +300,6 @@ test "spill I/O: two in-flight states keep shared block references across a disk
 }
 
 test "spill I/O: killing a child inside a partial write leaves no published state on restart" {
-    if (comptime @import("builtin").os.tag == .windows) return error.SkipZigTest;
     const x = try Fixture.open("kill", .evicted, false, 1 << 20);
     defer x.close();
     var fds: [2]c_int = undefined;

@@ -23,7 +23,7 @@ pub fn summary(w: *Writer, m: Machine, s: Support) !void {
     }
 }
 
-/// The GPU a person names the machine by, its memory and the OS: "RTX 5090, 32 GiB (sm_120), Windows 11 (build 26100)".
+/// The GPU a person names the machine by, its memory and the OS: "RTX 5090, 32 GiB (sm_120), Ubuntu 24.04.5 LTS".
 pub fn describe(w: *Writer, m: Machine, s: Support) !void {
     var buf: [128]u8 = undefined;
     const os = machine.osName(&buf, m);

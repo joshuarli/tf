@@ -15,19 +15,13 @@ test "a folder whose shard is a symlink or a hard link is refused for learning; 
     defer tmp.cleanup();
     try tmp.dir.createDirPath(io, "blobs");
     for ([_][]const u8{ "config.json", "model.safetensors.index.json", "model-00001-of-00002.safetensors", "blobs/b2", "notes.txt" }) |name| try tmp.dir.writeFile(io, .{ .sub_path = name, .data = "x" });
-    // Windows grants symlinks only with Developer Mode or elevation
-    tmp.dir.symLink(io, "model-00001-of-00002.safetensors", "readme-link", .{}) catch |e| return if (e == error.PermissionDenied and @import("builtin").os.tag == .windows) error.SkipZigTest else e;
+    try tmp.dir.symLink(io, "model-00001-of-00002.safetensors", "readme-link", .{});
     const dir = try std.fs.path.join(arena, &.{ ".zig-cache", "tmp", &tmp.sub_path });
     try std.testing.expect((try linked(arena, io, dir)) == null);
     try tmp.dir.symLink(io, "blobs/b2", "model-00002-of-00002.safetensors", .{});
     try std.testing.expectEqualStrings("model-00002-of-00002.safetensors", (try linked(arena, io, dir)).?);
     try tmp.dir.deleteFile(io, "model-00002-of-00002.safetensors");
-    if (@import("builtin").os.tag == .windows) {
-        // std's Io has no hard links on Windows; the platform's link (CreateHardLinkW) is what pull uses there
-        const old = try std.fs.path.joinZ(arena, &.{ dir, "blobs", "b2" });
-        const new = try std.fs.path.joinZ(arena, &.{ dir, "model-00002-of-00002.safetensors" });
-        try std.testing.expectEqual(@as(c_int, 0), platform.c.link(old, new));
-    } else try tmp.dir.hardLink("blobs/b2", tmp.dir, "model-00002-of-00002.safetensors", io, .{});
+    try tmp.dir.hardLink("blobs/b2", tmp.dir, "model-00002-of-00002.safetensors", io, .{});
     try std.testing.expectEqualStrings("model-00002-of-00002.safetensors", (try linked(arena, io, dir)).?);
 }
 

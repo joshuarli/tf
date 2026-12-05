@@ -195,11 +195,8 @@ pub const Recorder = struct {
         try r.create(try std.fmt.allocPrint(a, "{s}.json", .{o.base}), text.written());
     }
 
-    /// A new file at `path`, never through a link there: Windows' exclusive create follows a dangling one.
+    /// A new file at `path`, never through a link there.
     fn createNew(r: *Recorder, path: []const u8) !Io.File {
-        if (comptime @import("builtin").os.tag == .windows) {
-            if (r.space.statFile(r.io, path, .{ .follow_symlinks = false })) |_| return error.PathAlreadyExists else |_| {}
-        }
         return r.space.createFile(r.io, path, .{ .exclusive = true });
     }
 

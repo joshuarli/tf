@@ -207,19 +207,8 @@ pub fn linkIntoSnapshot(a: Allocator, io: std.Io, snapshot_dir: []const u8, path
     try target.appendSlice(a, "blobs/");
     try target.appendSlice(a, blob_name);
     std.Io.Dir.cwd().symLink(io, target.items, link_path, .{}) catch |err| {
-        // Windows grants symlinks only with Developer Mode or elevation: a hard link to the blob costs no space
-        if (@import("builtin").os.tag != .windows) {
-            std.log.err("cannot link {s} to its blob: {t}", .{ link_path, err });
-            return error.SymLinkFailed;
-        }
-        const repo_dir = std.fs.path.dirname(std.fs.path.dirname(snapshot_dir) orelse return error.SymLinkFailed) orelse return error.SymLinkFailed;
-        const blob = try std.fs.path.joinZ(a, &.{ repo_dir, "blobs", blob_name });
-        const linked = try a.dupeSentinel(u8, link_path, 0);
-        _ = platform.c.unlink(linked); // the refused symlink can leave an empty file behind
-        if (platform.c.link(blob, linked) != 0) {
-            std.log.err("cannot link {s} to its blob: {t}", .{ link_path, platform.c.errno(-1) });
-            return error.SymLinkFailed;
-        }
+        std.log.err("cannot link {s} to its blob: {t}", .{ link_path, err });
+        return error.SymLinkFailed;
     };
 }
 

@@ -73,7 +73,6 @@ const c_env = struct {
 };
 
 test "stable profile: grouped lookups keep four simultaneous raw values separate" {
-    if (comptime @import("builtin").os.tag == .windows) return error.SkipZigTest;
     const members = p.entry(.slide_learn_mode).members.?;
     const values = [_][:0]const u8{ "subject", "0", "", "routed-fixture" };
     var saved: [4]?[:0]u8 = @splat(null);
@@ -99,7 +98,6 @@ test "stable profile: grouped lookups keep four simultaneous raw values separate
 }
 
 test "stable profile: given reads empty or whitespace-only text as unset and hands every other value on byte for byte" {
-    if (comptime @import("builtin").os.tag == .windows) return error.SkipZigTest;
     const name = "TF_KV_SHARE";
     const before = if (std.c.getenv(name)) |v| try t.allocator.dupeSentinel(u8, std.mem.span(v), 0) else null;
     defer {

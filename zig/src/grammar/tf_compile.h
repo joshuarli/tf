@@ -14,11 +14,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#if defined(_WIN32)
-#include <process.h>
-#else
 #include <pthread.h>
-#endif
 
 namespace tfc {
 constexpr int time_limit_ms = 2000;      // the longest a request waits for its grammar, a free slot included
@@ -145,14 +141,6 @@ private:
         return job;
     }
 
-#if defined(_WIN32)
-    static void Detach(Run* run) {
-        auto start = [](void* p) { Main(p); };
-        if (_beginthread(start, (unsigned)stack_bytes, run) == (uintptr_t)-1) {
-            throw std::runtime_error("grammar compilation could not start a thread");
-        }
-    }
-#else
     static void Detach(Run* run) {
         pthread_attr_t attr;
         if (pthread_attr_init(&attr) != 0) throw std::runtime_error("grammar compilation could not start a thread");
@@ -163,7 +151,6 @@ private:
         pthread_attr_destroy(&attr);
         if (failed) throw std::runtime_error("grammar compilation could not start a thread");
     }
-#endif
 
     // The compile thread: work, then publish (in time) or discard (late), release the slot after cleanup.
     static void* Main(void* p) {

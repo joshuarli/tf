@@ -1,6 +1,5 @@
 //! Bounded Linux pressure readings; a healthy reclaimable page cache is not itself memory pressure.
 const std = @import("std");
-const builtin = @import("builtin");
 
 pub const Reading = struct {
     total: u64,
@@ -78,7 +77,6 @@ fn readFile(root: []const u8, name: []const u8, buf: []u8) ?[]const u8 {
 
 /// The same production reader on a planted proc root; no allocation and no retained bytes between readings.
 pub fn readAt(root: []const u8) ?Reading {
-    if (comptime builtin.os.tag == .windows) return null;
     var psi: [1024]u8 = undefined;
     var mem: [16384]u8 = undefined;
     const p = readFile(root, "pressure/memory", &psi) orelse return null;

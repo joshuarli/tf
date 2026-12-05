@@ -154,6 +154,9 @@ pub fn build(b: *std.Build) void {
     b.step("test-inkling2-loop-prefix", "Inkling 2 Mini's retained-state prefix rule").dependOn(&prefix_run.step);
     host_step.dependOn(&prefix_run.step);
     test_step.dependOn(&prefix_run.step);
+    const portable_step = b.step("test-inkling2-loop-portable", "Inkling 2 Mini's host checks that build on any OS, without the macOS scheduler test");
+    portable_step.dependOn(&host_run.step);
+    portable_step.dependOn(&prefix_run.step);
 
     const gpu_memory = b.createModule(.{ .root_source_file = b.path("zig/src/gpu_memory.zig"), .target = target, .optimize = .Debug });
     const readers = module(b, target, "zig/src/core/root.zig", .Debug);

@@ -31,4 +31,13 @@ jobs:
         with:
           tools: zig
           lock: .github/tools.lock.json
+      - name: prove the owned zig was selected
+        run: |
+          want=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .github/tools.lock.json)
+          test -n "$want" || { echo "::error::no zig version in .github/tools.lock.json"; exit 1; }
+          test "$(zig version)" = "$want" || { echo "::error::$(command -v zig) is $(zig version), want $want"; exit 1; }
+          case "$(command -v zig)" in
+            "$RUNNER_TEMP"/laputa-tools/*) ;;
+            *) echo "::error::zig resolves to $(command -v zig), not the buildlib-installed release"; exit 1 ;;
+          esac
       - run: make lint

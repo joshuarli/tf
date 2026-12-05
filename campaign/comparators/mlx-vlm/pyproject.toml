@@ -7,6 +7,7 @@ dependencies = [
 ]
 
 [tool.uv]
+environments = ["sys_platform == 'darwin'"]
 package = false
 
 [tool.uv.sources]

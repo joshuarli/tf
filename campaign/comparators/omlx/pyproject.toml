@@ -5,6 +5,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = ["omlx @ git+https://github.com/jundot/omlx@e72868dac12df4be4ced2dc8355f031686283974"]
 
 [tool.uv]
+environments = ["sys_platform == 'darwin'"]
 override-dependencies = ["mlx==0.32.4", "mlx-lm @ git+https://github.com/ml-explore/mlx-lm@0d4d3d04f8ab7ce4a51e7209e8615755a48ba94d"]
 build-constraint-dependencies = [
     { requirement = "setuptools==84.2.1", hashes = ["sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"] },

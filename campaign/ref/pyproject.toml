@@ -5,6 +5,9 @@ description = "NumPy environment for the Inkling 2 Mini oMLX oracle gate and its
 requires-python = ">=3.12"
 dependencies = ["numpy>=2.0"]
 
+[tool.uv]
+environments = ["sys_platform == 'darwin'"]
+
 [[tool.uv.index]]
 name = "pypi"
 url = "https://pypi.org/simple"

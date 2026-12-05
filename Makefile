@@ -1,4 +1,4 @@
-.PHONY: native test test-ci lint dead-code clean
+.PHONY: native test test-ci test-host lint dead-code clean
 
 native:
 	zig build native
@@ -7,6 +7,9 @@ test:
 	zig build test
 
 test-ci:
+	zig build test-inkling2-loop-portable
+
+test-host:
 	zig build test-inkling2-loop-host
 
 lint:

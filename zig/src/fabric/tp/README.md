@@ -47,14 +47,7 @@ It finds no peer and stops after `TF_TP_PLAN_TIMEOUT` (default 300 s) with that 
 Two DGX Spark nodes, with the second ConnectX-7 port of each cabled to the other (both PCIe functions of that
 port), and the first port cabled to a third node:
 
-```sh
-# on both hosts; rank 0's link address is 192.0.2.1
-export TF_TP_ROCE_HCA=rocep1s0f1,roceP2p1s0f1
-export NCCL_IB_HCA=rocep1s0f1,roceP2p1s0f1
-export NCCL_SOCKET_IFNAME=enp1s0f1np1
-zig/src/fabric/tp/run_hosts.sh 0 192.0.2.1 ./zig-out/bin/tf-tp-test out-rank0   # host A
-zig/src/fabric/tp/run_hosts.sh 1 192.0.2.1 ./zig-out/bin/tf-tp-test out-rank1   # host B
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/fabric/tp/README.md#L50-L57) require that historical checkout; the current tree no longer contains all referenced files.
 
 `ibv_devices` lists the RDMA devices; `ibv_devinfo -d NAME` shows a port's state and link layer.
 `/sys/class/infiniband/NAME/ports/1/gids/N` and `gid_attrs/ndevs/N` show each GID and its netdev.

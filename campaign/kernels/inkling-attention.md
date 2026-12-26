@@ -21,7 +21,7 @@ score = q.k + B[h, min(pos-j, extent)] - sink[h], sliding-window lo = pos+1-wind
 `i2_relbias` is untouched. The old `i2_attn` stays in `glue.metal` for the unit test's comparison.
 
 Dispatch per slot is now two kernels (split, then combine) instead of one. The partials live in
-`Scratch.attn_part` ([heads][16][dim+2] floats); the two pipelines are built once in `Scratch.init` from the
+`Scratch.attn_part` (`[heads][16][dim+2]` floats); the two pipelines are built once in `Scratch.init` from the
 standalone `attention.metal` source, so `model.zig`'s pipeline table is untouched.
 
 ## Correctness

@@ -112,7 +112,7 @@ A per-projection staging experiment converts affine weights to half and uses MPP
 
 The 32-column candidate's saved-oracle command returned 2 under the stricter cross-checkpoint f32 contract. The separate streamed comparator returned 0 with 2,760 of 3,015 top-1 matches (91.542%), mean KL 0.0383510, and zero non-finite logits. The wide expert kernel produced the same comparator totals. The oracle verifier checked all 16 saved histories, including two longer than the sliding window.
 
-`python3 tools/pr_check.py --base 2376a289ddc24425ec7fefd23132b88269781385` exited 1. The lean count was 246 at both base and head, with zero new findings. The checker also reported four touched sources over 600 lines. All four exceeded 600 lines at the pinned base: `prefill.metal` 1,329, `prefill.zig` 1,158, `prefill_test.zig` 1,374, and `run.zig` 749.
+The [PR check](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/pr_check.py) ran with `--base 2376a289ddc24425ec7fefd23132b88269781385` and exited 1. The lean count was 246 at both base and head, with zero new findings. The checker also reported four touched sources over 600 lines. All four exceeded 600 lines at the pinned base: `prefill.metal` 1,329, `prefill.zig` 1,158, `prefill_test.zig` 1,374, and `run.zig` 749.
 
 ## Delivery fidelity
 

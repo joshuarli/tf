@@ -103,7 +103,7 @@ Checks:
   `inkling-gpu` 179/179. One run in between on `335ea7f43` stopped without a failed test: heavy.py stopped
   `inkling-gpu` on critical host memory pressure, with outside swap at 10.3 of 11.3 GB (`suite-335ea7f43/stopped/`).
 - `zig build native tf-inkling2-loop-run tf-inkling2-prefix-check -Dcpu=apple_m1` exit 0.
-- `tools/zig/lean_new.py` against the base: 255 problems, 256 on the base, 0 new. Moving the tests retires one base
+- [tools/zig/lean_new.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_new.py) against the base: 255 problems, 256 on the base, 0 new. Moving the tests retires one base
   problem: `state.zig`'s direct `getenv` outside a test block.
 
 ## What the schedule change does to the logits (Decision 20)
@@ -263,27 +263,4 @@ ZIG_GLOBAL_CACHE_DIR="$PWD/.work/zig-global-cache" INKLING_LOAD_LIMIT_GB=26` and
 `MODEL=~/models/Inkling-2-Mini-oQ4e-mtp@3eea042751cd`. The scripts named here are in `inkling-p5c-chunks-runs/`, which keeps
 each server and suite `.log` as `.txt` because the repository ignores `*.log`.
 
-```sh
-python3 -I campaign/suite/suite.py run --names inkling-host,inkling-gpu,inkling-omlx-oracle
-python3 tools/zig/lean_check.py > head.txt; python3 tools/zig/lean_new.py base.txt head.txt   # 255 problems, 256 on the base, 0 new (335ea7f43)
-# builds, one prefix a side; no compile while a trial runs
-git archive 53a3b8894 | tar -x -C .work/tmp/p5c/main-src
-(cd .work/tmp/p5c/main-src && zig build native tf-inkling2-loop-run -Dcpu=apple_m1 --prefix "$PWD/../main-build")
-zig build native tf-inkling2-loop-run tf-inkling2-prefix-check -Dcpu=apple_m1 --prefix .work/tmp/p5c/lane-build
-# schedules and the oracle: every row's logits under a chunk schedule, then compared with the oracle
-python3 campaign/kernels/inkling-p5c-chunks-runs/schedules.py 1258 1019 4058
-python3 campaign/heavy.py -- tf-inkling2-prefix-check "$MODEL" ids.json 768,128,127,1 main-on.bin
-python3 spread.py main-on.bin lane.bin; sh oracle-compare.sh
-# the routing flip, on main's runner
-python3 campaign/heavy.py -- tf-inkling2-loop-run "$MODEL" ids.json prefillroutes 1024 routes/c1024 1023
-python3 flip.py logits-c1024.bin logits-c896.bin routes/c1024 routes/c896 896
-# quality dev, each side, then the per-case comparison
-python3 campaign/heavy.py -- make -C campaign quality-inkling2-mini-oq4e SET=dev BASELINE_WT="$PWD" BIN=<build>/native/bin/tensorfold-native
-python3 qualcmp.py <main result.json> <lane result.json>
-# served curves: one gated trial a fresh server, interleaved; first-request traces from builds patched by patch_trace.py
-sh session.sh                                  # trial.sh <name> <build>/native/bin/tensorfold-native [--lengths 1024]
-python3 curvetable.py; python3 curvepair.py <main.jsonl> <lane.jsonl> ...; python3 tracesum.py <name>.server.txt
-# first request with load time and footprint, then the warm-up's state and reply checks
-sh probes.sh                                   # probe.sh <name> <build>/native/bin/tensorfold-native, via firstprobe.py
-python3 replycheck.py replycheck.json <plain lane>/tensorfold-native <warm lane>/tensorfold-native
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/inkling-p5c-chunks.md#L266-L289) require that historical checkout; the current tree no longer contains all referenced files.

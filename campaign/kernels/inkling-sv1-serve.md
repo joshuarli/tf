@@ -81,7 +81,7 @@ scratch holds 8 rows whatever `--parallel` is, because the verify shares it.
 
 **One duplication.** The served module repeats `dflash.zig`'s target binding (`admit`, `bind`, `affine8` and the
 binding block). The engines module, rooted at `zig/src/native/metal.zig`, cannot import files under `families/`. One
-registration line in `zig/build/metal_targets.zig` would let the host import `dflash.zig` instead.
+registration line in [zig/build/metal_targets.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/build/metal_targets.zig) would let the host import `dflash.zig` instead.
 
 ## Equality
 
@@ -236,13 +236,13 @@ python3 campaign/heavy.py -- zig-out/native/bin/tensorfold-native serve \
   took 13.8 s against 9.0 s plain (`equal-a`). DF1's width projection already beats 8 rows on five of its six prompts
   at these costs. A per-round depth or confidence cut is the next change, and V1's verify cost decides how far it
   goes.
-- **One lane at a time.** With two or more lanes decoding, every lane decodes plain. `docs/recipes/SKILL.md` counts a
+- **One lane at a time.** With two or more lanes decoding, every lane decodes plain. [docs/recipes/SKILL.md](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/docs/recipes/SKILL.md) counts a
   drafts-off fallback at some stream count as a bug. This lane took the single-stream scope Decision 17 sets. Per-lane
   speculation needs `rt.Model.proposeBatch` over the lane contexts, a row budget across lanes, and V1's verify cost.
 - **Forks lose drafter rows.** A fork's drafter context starts at the source prompt's oldest kept row, up to 256 rows
   short of a fresh prefill's.
 - **Duplicate binding.** `inkling2_loop_spec.zig` repeats `dflash.zig`'s target binding until a registration line in
-  `zig/build/metal_targets.zig` lets the engines module import `dflash.zig`.
+  [zig/build/metal_targets.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/build/metal_targets.zig) lets the engines module import `dflash.zig`.
 - **`min_rows`.** It reports 1 for nearly every drafted reply, because the last round offers no draft.
 - **Bench mode.** `make -C campaign bench MODE=drafter` still cannot serve Inkling: `bench.py` passes Flint's
   `--drafter`. It needs a model-aware drafter in `bench.py`, outside this lane's paths.

@@ -95,7 +95,7 @@ were recorded (54 non-empty), all equal between `ar` and `spec`.
 
 ## Decision 19 gate (5h.5)
 
-`campaign/quality/decision19.py` enforces Decision 19 as an executable gate (tested in `campaign/tests/test_decision19.py`).
+`campaign/quality/decision19.py` enforces Decision 19 as an executable gate (tested in [campaign/tests/test_decision19.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/tests/test_decision19.py)).
 On PH2's recorded runs (`main` arithmetic unchanged since PH2), it passes: 29/32 against exact's 28/32, lost case
 `retrieval-t01` (also a new runaway), net runaways 2 against 3, oracle KL 1.021×, top-1 −0.23 points, Pi 7/8 on both,
 with unsupported and over-context cases listed explicitly as unscored. Q4's completed-task set above reproduces the

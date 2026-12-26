@@ -30,7 +30,7 @@ much slower prefill than the following two. No limiter was profiled.
 Native uses chunked prefill of 128 tokens, then 15 sequential decode steps.
 TTFT starts just before prefill and ends after host argmax of the first token.
 Decode rate is 15 divided by elapsed time through the final argmax.
-[The native runner](../comparators/mlx-vlm/native.zig) loads the model before
+[The native runner](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/comparators/mlx-vlm/native.zig) loads the model before
 timing and uses the same family calls as `tf-inkling2-loop-run`.
 
 [The MLX runner](../comparators/mlx-vlm/compare.py) uses the pinned

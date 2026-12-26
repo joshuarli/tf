@@ -233,7 +233,7 @@ Build: `zig build tf-inkling2-loop-run -Dcpu=apple_m1` (exit 0).
 
 - `zig/src/families/inkling2_loop/run.zig`: `trace` accepts an optional position to fold only
   that position; new `tracerow` mode writes the raw per-tensor rows of one position.
-- `campaign/parity/inkling2-mini/compare.py`: onset prefixes are traced on both sides (reference
+- [campaign/parity/inkling2-mini/compare.py](https://github.com/joshuarli/tf/blob/4a32546e3171e27757da59cfa99b68e3399597db/campaign/parity/inkling2-mini/compare.py): onset prefixes are traced on both sides (reference
   `--trace-row`, runner `trace <at>`) with an onset-1 clean control, compared in execution order
   over the overlapping slot-indexed tensors, with router-gap context; per-disagreement lines stay.
 - `campaign/ref/inkling2_loop_ref.py`: `--router-report` (per-slot picks plus 8th/9th gaps for

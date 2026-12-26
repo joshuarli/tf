@@ -47,7 +47,7 @@ position at a time, so decode-shaped kernels cover every forward.
 
 `make -C campaign parity MODEL=inkling2-mini` against the saved
 receipt-verified reference logits: all 14 short histories pass the
-`campaign/ref/logit_gate.py` f32-vs-f32 contract, worst per-history max abs
+[campaign/ref/logit_gate.py](https://github.com/joshuarli/tf/blob/4a32546e3171e27757da59cfa99b68e3399597db/campaign/ref/logit_gate.py) f32-vs-f32 contract, worst per-history max abs
 1.583e-04 (`prose_review`) against the 1.6e-4 bound. `harbour` and
 `cells_code` still fail as before: `harbour` first exceeds the bound at
 position 557 with the first top-1 disagreement at 588 (10 disagreements,
@@ -73,5 +73,5 @@ make -C campaign parity MODEL=inkling2-mini HISTORIES=parity/inkling2-mini/histo
 
 Every model-loading or GPU command runs through `campaign/heavy.py`. The
 parity overrides pin the fragment's own defaults: the top-level Makefile's
-`HEAVY` (prefixed form) and `campaign/ref/ref.mk`'s `HISTORIES` otherwise
+`HEAVY` (prefixed form) and [campaign/ref/ref.mk](https://github.com/joshuarli/tf/blob/4a32546e3171e27757da59cfa99b68e3399597db/campaign/ref/ref.mk)'s `HISTORIES` otherwise
 clobber what the fragment's recipes and `compare.py` expect.

@@ -16,7 +16,7 @@ that run the drafter verify at most eight rows and commit at best 5.28 tokens a 
 tok/s. Only the 16-row rounds behind long lookup chains reach 195 tok/s.
 
 **Base.** Main is `50b4a681a`, whose Zig equals V2's merge `3881b3d8c`. P4's later merge `3f0054737` changes only
-prefill files and `zig/build/inkling2_loop.zig`, so decode is timed against `50b4a681a`. No file changed on both
+prefill files and [zig/build/inkling2_loop.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/build/inkling2_loop.zig), so decode is timed against `50b4a681a`. No file changed on both
 sides, and `git merge-tree` finds no conflict with main `0d4d2f07e`.
 
 ## Round pairs
@@ -250,7 +250,7 @@ tests, inkling-gpu 17/17 steps and 169/169 tests with none skipped (`suite-summa
 `suite-inkling-gpu.txt`). It had also passed on `83f9f2633`, before the cost table's refit. On the same code `zig
 build test-flint-draft-host` (47/47 steps, 86/86 tests), `zig build test-qwen27` (48/48 steps, 200/205 with 5
 skipped) and `zig build native -Dcpu=apple_m1` exited 0; the flint and qwen27 counts are DF2a's. The shared DFlash2
-runtime is unchanged, so Flint's DFlash2 output is unchanged. `tools/zig/lean_new.py` against `50b4a681a` finds 0 new
+runtime is unchanged, so Flint's DFlash2 output is unchanged. [tools/zig/lean_new.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_new.py) against `50b4a681a` finds 0 new
 problems (256 on both).
 
 ## Verify cost by width

@@ -176,22 +176,7 @@ Every reply equals plain decode's. The campaign's servers are unchanged: they na
 From the worktree, with `D=campaign/kernels/inkling-sv2-served-runs`, `V=campaign/kernels/inkling-v4-fixed-runs`,
 `M` and `L` the main and lane `tf-inkling2-loop-run`, and `B` the served binary:
 
-```sh
-for n in widths-s widths-s2; do
-  python3 -I $D/rounds.py widths $M $V/prompts.json $n --reps 9 --load 20 --cells 0,1,2,4,8,9,10,12,16; done
-python3 -I $D/rounds.py costtable ../inkling-v4-fixed-runs/lane-a,../inkling-v4-fixed-runs/lane-b,../inkling-v4-fixed-runs/lane-c,../inkling-v4-fixed-runs/lane-d,../inkling-v4-fixed-runs/lane-e,../inkling-v4-fixed-runs/lane-f \
-  --widths widths-s,widths-s2
-for run in "$M main-a" "$L lane-a" "$L lane-b" "$M main-b" "$M main-c" "$L lane-c" \
-           "$L lane-d" "$M main-d" "$M main-e" "$L lane-e" "$L lane-f" "$M main-f"; do
-  set -- $run; python3 -I $D/rounds.py bench $1 $V/prompts.json $2 --drafts tree --tokens 512; done
-python3 -I $D/rounds.py pairs main-a,main-b,main-c,main-d,main-e,main-f lane-a,lane-b,lane-c,lane-d,lane-e,lane-f
-python3 campaign/heavy.py -- python3 -I campaign/prompts/build.py --qualify --measure --binary $B
-for s in "session-a 0" "session-b 1" "session-c 2"; do set -- $s
-  python3 -I $D/run.py session --bin $B --name $1 --rotate $2; done
-python3 -I $D/run.py eos --bin $B --name eos-a
-python3 -I $D/run.py equal session-a session-b session-c
-python3 -I $D/run.py table session-a session-b session-c
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/inkling-sv2-served.md#L179-L194) require that historical checkout; the current tree no longer contains all referenced files.
 
 ## Open
 

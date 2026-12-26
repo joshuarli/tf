@@ -36,7 +36,7 @@ Each cell is the share accepted, of the drafts in that class. Two things fall at
   them are accepted. Inside the window, copies are accepted 91–96% of the time at both lengths.
 - **Text that occurred nowhere earlier.** At 1K it is accepted 76% of the time on all three prompts; at 4K,
   60–72%. The instruction and the first excerpts sit at the start of each prompt, outside the window. Three
-  sentences in, the code reply turns to "1. `zig/src/server/slide_correction_source.zig` — `independent` function",
+  sentences in, the code reply turns to "1. [zig/src/server/slide_correction_source.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/server/slide_correction_source.zig) — `independent` function",
   the prompt's first excerpt, 4,000 tokens back.
 
 ## Experiments that settled the cause
@@ -156,7 +156,7 @@ the kept rows alone. Those rows already show the copied text, and the lookup's w
 - `zig build test-flint-draft-host` (47/47 steps, 86/86 tests) and `zig build test-qwen27` (48/48 steps, 200/205 with
   5 skipped) exited 0 on `491045e3a`, the counts DF1 recorded. The shared runtime (`zig/src/families/qwen27/dflash/`)
   is unchanged, so Flint's DFlash2 output is unchanged.
-- `zig build native -Dcpu=apple_m1` exited 0 on `491045e3a`. `tools/zig/lean_new.py` against main `933078894` finds
+- `zig build native -Dcpu=apple_m1` exited 0 on `491045e3a`. [tools/zig/lean_new.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_new.py) against main `933078894` finds
   0 new problems (257 on both).
 - Every DF2 run's tokens equal plain greedy decoding in the same process (`equal_plain`, 0 differences).
 - New tests in `dflash_test.zig`:
@@ -208,24 +208,7 @@ round for round, and an earlier lookup run on `ad3088d3d94e` on the 4K prompts (
 From the worktree, with the runner built by
 `zig build tf-inkling2-loop-run -Dcpu=apple_m1 --prefix .work/tmp/df2/final`:
 
-```sh
-R=.work/tmp/df2/final/bin/tf-inkling2-loop-run
-D=campaign/kernels/inkling-df2-accept-runs
-P=campaign/kernels/inkling-dflash2-runs/prompts.json
-python3 -I $D/run.py bench $R $P base-incremental
-python3 -I $D/run.py bench $R $P after-lookup --drafts lookup
-python3 -I $D/run.py bench $R $D/prompts-4k.json rebuilt-4k --context rebuilt
-python3 -I $D/run.py bench $R $D/prompts-4k.json f32taps-4k --context f32_taps
-python3 -I $D/run.py bench $R $D/prompts-4k.json wide-4k --context window8192
-python3 -I $D/run.py tails $R $D/prompts-tail1500.json --total 1500
-python3 -I $D/run.py bench $R $D/prompts-tail1500.json tail1500
-python3 -I $D/run.py bench $R $D/prompts-4k.json head128-4k --context first128
-python3 -I $D/run.py bench $R $D/prompts-4k.json head512-4k --context first512
-python3 -I $D/run.py bench $R $D/prompts-4k.json head512-lookup-4k --context first512 --drafts lookup
-python3 -I $D/run.py rope
-python3 -I $D/run.py accept base-incremental after-lookup
-python3 -I $D/run.py copies base-incremental $P
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/inkling-df2-accept.md#L211-L228) require that historical checkout; the current tree no longer contains all referenced files.
 
 `prompts-4k.json` holds DF1's three 4K prompts. The GPU test alone:
 

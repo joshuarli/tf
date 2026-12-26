@@ -329,7 +329,7 @@ outputs are main's, and prefill is untouched.
   tokens in both builds (`run.py same`, above).
 - **Flint**: `zig build test-flint-draft-host --summary all` exits 0, 47/47 steps and 87/87 tests
   (`flint-draft-host.txt`).
-- **Lint and whitespace**: `tools/zig/lean_check.py` finds 256 problems on `d129b60f8` and on the lane, `lean_new.py`
+- **Lint and whitespace**: [tools/zig/lean_check.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_check.py) finds 256 problems on `d129b60f8` and on the lane, `lean_new.py`
   0 new; `git diff --check d129b60f8 HEAD` is clean. No source file the lane touched passes 600 lines that did not
   already.
 

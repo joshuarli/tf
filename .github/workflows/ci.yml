@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: laputa-systems/buildlib/setup@v0.16.1
+      - uses: laputa-systems/buildlib/setup@v0.17.0
         with:
           tools: zig
           lock: .github/tools.lock.json
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: laputa-systems/buildlib/setup@v0.16.1
+      - uses: laputa-systems/buildlib/setup@v0.17.0
         with:
           tools: zig
           lock: .github/tools.lock.json

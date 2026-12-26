@@ -43,7 +43,7 @@ The layout, the `k`/`n`/rows/top-k arguments, the `amax`/`denominator` global an
 
 ## Correctness
 
-`zig build test-fp4-kernels -Dcpu=apple_m1` runs `zig/src/core/metal_fp4/fp4_test.zig`: every
+`zig build test-fp4-kernels -Dcpu=apple_m1` ran [fp4_test.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/fp4_test.zig): every
 variant on both formats at all three batch sizes, gate/up and down, against the fp64 dequant in
 `fp4_ref.zig`. Each output is bounded by the fp32 accumulation error the GPU's order may add:
 
@@ -182,13 +182,13 @@ Apple M5 Max, 40 GPU cores, 48 GiB, `40200896512` B max working set.
 
 ## Where the files are
 
-- `zig/src/core/metal_fp4/fp4_shapes.zig` - the geometry the checkpoint's header declares.
-- `zig/src/core/metal_fp4/fp4_ref.zig` - fp64 dequant, the situ caps and the error bound.
-- `zig/src/core/metal_fp4/fp4_synth.zig` - deterministic codes, scales and activations.
-- `zig/src/core/metal_fp4/fp4_gpu.zig` - pipelines, slabs, dispatches, GPU-time medians.
-- `zig/src/core/metal_fp4/fp4_matvec.metal` - variants 1-4 and the two stream kernels, compiled
+- [zig/src/core/metal_fp4/fp4_shapes.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/fp4_shapes.zig) - the geometry the checkpoint's header declares.
+- [zig/src/core/metal_fp4/fp4_ref.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/fp4_ref.zig) - fp64 dequant, the situ caps and the error bound.
+- [zig/src/core/metal_fp4/fp4_synth.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/fp4_synth.zig) - deterministic codes, scales and activations.
+- [zig/src/core/metal_fp4/fp4_gpu.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/fp4_gpu.zig) - pipelines, slabs, dispatches, GPU-time medians.
+- [zig/src/core/metal_fp4/fp4_matvec.metal](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/fp4_matvec.metal) - variants 1-4 and the two stream kernels, compiled
   twice (`FP4_MXFP8`).
-- `zig/src/core/metal_fp4/baseline_experts.metal` - variant 0, copied unchanged from
+- [zig/src/core/metal_fp4/baseline_experts.metal](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/baseline_experts.metal) - variant 0, copied unchanged from
   `lane/i2-forward:zig/src/families/inkling2_loop/kernels/experts.metal`.
-- `zig/src/core/metal_fp4/fp4_test.zig`, `fp4_bench_main.zig` - the two entry points.
-- `zig/build/fp4_bench.zig` - the `test-fp4-kernels` and `tf-fp4-bench` steps, macOS only.
+- [zig/src/core/metal_fp4/fp4_test.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/fp4_test.zig), `fp4_bench_main.zig` - the two entry points.
+- [zig/build/fp4_bench.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/build/fp4_bench.zig) - the `test-fp4-kernels` and `tf-fp4-bench` steps, macOS only.

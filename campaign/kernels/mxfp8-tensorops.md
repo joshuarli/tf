@@ -1,6 +1,6 @@
 # Inkling 2 Mini MXFP8 tensor operations
 
-This is a standalone experiment, not an engine path. Host: Apple M5 Max, macOS 27.2 (26B123), Xcode 27.2 (27B52), Metal toolchain 27.2.47.0. The source is `zig/src/core/metal_fp4/mxfp8_tensorops.metal`.
+This is a standalone experiment, not an engine path. Host: Apple M5 Max, macOS 27.2 (26B123), Xcode 27.2 (27B52), Metal toolchain 27.2.47.0. The source is [zig/src/core/metal_fp4/mxfp8_tensorops.metal](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/core/metal_fp4/mxfp8_tensorops.metal).
 
 ## Representation and arithmetic
 
@@ -44,11 +44,6 @@ The large shift in absolute latency between the 8- and 64-row measurements, incl
 
 The `PATH` selects Homebrew Python because the system Python 3.9 cannot run `heavy.py`'s type annotations. Scratch and Zig global cache were set to `~/repos/tf/.work/tmp` and `~/repos/tf/.work/zig-global-cache` respectively.
 
-```sh
-TMPDIR=~/repos/tf/.work/tmp xcrun -sdk macosx metal -std=metal4.1 -c zig/src/core/metal_fp4/mxfp8_tensorops.metal -o ~/repos/tf/.work/tmp/mxfp8_tensorops.air
-PATH=/opt/homebrew/bin:$PATH TMPDIR=~/repos/tf/.work/tmp ZIG_GLOBAL_CACHE_DIR=~/repos/tf/.work/zig-global-cache python3 ~/repos/tf/campaign/heavy.py --cap-gb 4 -- zig build test-fp4-kernels -Dcpu=apple_m1
-PATH=/opt/homebrew/bin:$PATH TMPDIR=~/repos/tf/.work/tmp ZIG_GLOBAL_CACHE_DIR=~/repos/tf/.work/zig-global-cache zig build tf-fp4-bench -Dcpu=apple_m1
-PATH=/opt/homebrew/bin:$PATH TMPDIR=~/repos/tf/.work/tmp ZIG_GLOBAL_CACHE_DIR=~/repos/tf/.work/zig-global-cache TF_MXFP8_TENSOROPS=1 python3 ~/repos/tf/campaign/heavy.py --cap-gb 4 -- sh -c 'perf-gate-ready -1 && gpu-gate-ready -1 || exit $?; ./zig-out/bin/tf-fp4-bench; run=$?; gpu-gate-ready -1; gpu=$?; perf-gate-ready -1; cpu=$?; printf "run_exit=%s post_gpu_exit=%s post_cpu_exit=%s\n" "$run" "$gpu" "$cpu"; test "$run" -eq 0 && test "$gpu" -eq 0 && test "$cpu" -eq 0'
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/mxfp8-tensorops.md#L47-L52) require that historical checkout; the current tree no longer contains all referenced files.
 
 All four commands exited 0. The timing wrapper printed `run_exit=0 post_gpu_exit=0 post_cpu_exit=0`. An earlier timing was discarded because its post-run CPU gate exited 75. While queued behind other work, three test attempts were stopped by the 4 GB wrapper on host wired-memory growth, and another timing attempt was stopped by the same guard; none is counted as a pass. The final test's peak charged memory was 1.6 GB.

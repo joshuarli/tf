@@ -506,7 +506,7 @@ On the final code (`e3b30971c`), `python3 -I campaign/suite/suite.py run --names
 179/179 tests with none skipped (`suite-summary.json`, `suite-inkling-host.txt`, `suite-inkling-gpu.txt`). Its tree
 speculation test ran 262 rounds, 10 of them past eight rows, equal to plain greedy and its caches; heavy.py's charged
 peak was 23.5 GB (footprint 21.6 GB). `zig build test-flint-draft-host` exited 0 (47/47 steps, 87/87 tests;
-`flint-draft-host.txt`). `tools/zig/lean_new.py` against `53a3b8894` finds 0 new problems (256 on both), and `git diff
+`flint-draft-host.txt`). [tools/zig/lean_new.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_new.py) against `53a3b8894` finds 0 new problems (256 on both), and `git diff
 --check` is clean.
 
 ## Conditions

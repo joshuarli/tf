@@ -160,13 +160,7 @@ make -C campaign pi-harness-inkling2-mini-oq4e BIN="$TREE/zig-out/native/bin/ten
 
 ### Verification on `997eb064a`
 
-```sh
-export PATH="/opt/homebrew/bin:$PATH" TMPDIR="$PWD/.work/tmp" ZIG_GLOBAL_CACHE_DIR="$HOME/repos/tf/.work/zig-global-cache" INKLING_LOAD_LIMIT_GB=26
-python3 -I campaign/suite/suite.py run --names inkling-host,inkling-gpu   # exit 0: inkling-host 25/25 tests, inkling-gpu 97/97 tests, no skips
-zig build native -Dcpu=apple_m1 -j1                                        # exit 0, 3 min 11 s
-python3 tools/zig/lean_check.py > head.txt; python3 tools/zig/lean_new.py base.txt head.txt   # 247 problems, 247 on the base, 0 new
-git diff --check 4c2af5d2a..997eb064a                                      # clean
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/inkling-cold-prefill.md#L163-L169) require that historical checkout; the current tree no longer contains all referenced files.
 
 The suite's GPU workload peaked at 23.2 GB charged under the 28 GB cap. Each intermediate commit's runner also built (`zig build tf-inkling2-loop-run -Dcpu=apple_m1 -j1` from `git archive` of the commit). Every new test runs and none skips on this M5; on devices without tensor units the new kernel tests skip and the shipped kernels run.
 

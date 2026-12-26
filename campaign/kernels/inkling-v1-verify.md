@@ -122,7 +122,7 @@ batch step's, bit for bit, so greedy speculation equals greedy decoding token fo
   `profile-after-1k` are bit-equal (`profile-base-1k` predates the check). Every `dflash` run's speculative tokens
   equal plain greedy (`equal_plain`).
 - No logit difference, so no bounded-difference argument is needed.
-- `python3 -I tools/zig/lean_new.py` on `6a8396c23` reports 0 new problems against `93de31eca` and against main
+- `python3 -I` with [lean_new.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_new.py) on `6a8396c23` reports 0 new problems against `93de31eca` and against main
   `20364662d` (256 problems, 257 on each base).
 
 ## Kernels alone

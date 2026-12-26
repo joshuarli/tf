@@ -161,15 +161,7 @@ The test runner labels stderr as `failed command`, but the build and wrapper exi
 
 The shaders and executable were compiled before admission:
 
-```sh
-xcrun -sdk macosx metal -std=metal4.1 -c zig/src/core/metal_fp4/split_tensorops.metal -o .work/tmp/split_tensorops.air
-xcrun -sdk macosx metal -std=metal4.1 -c zig/src/core/metal_fp4/split_baseline.metal -o .work/tmp/split_nv.air
-xcrun -sdk macosx metal -std=metal4.1 -DI2P_MXFP8=1 -c zig/src/core/metal_fp4/split_baseline.metal -o .work/tmp/split_mx.air
-xcrun -sdk macosx metallib .work/tmp/split_tensorops.air -o .work/tmp/split_tensorops.metallib
-xcrun -sdk macosx metallib .work/tmp/split_nv.air -o .work/tmp/split_nv.metallib
-xcrun -sdk macosx metallib .work/tmp/split_mx.air -o .work/tmp/split_mx.metallib
-zig build tf-split-bf16-bench -Dcpu=apple_m1
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/split-bf16-tensorops.md#L164-L172) require that historical checkout; the current tree no longer contains all referenced files.
 
 All build commands exited 0. The admitted run used the stricter 35/35 thresholds that applied before the later campaign-wide 60/60 update:
 
@@ -242,13 +234,6 @@ The expanded test checks half arms on bf16-exact inputs against the original fp6
 
 The exploratory shaders were compiled with Metal 4.1 and linked before timing:
 
-```sh
-xcrun -sdk macosx metal -std=metal4.1 -c zig/src/core/metal_fp4/split_fast.metal -o .work/tmp/split_fast.air
-xcrun -sdk macosx metal -std=metal4.1 -c zig/src/core/metal_fp4/split_more.metal -o .work/tmp/split_more.air
-xcrun -sdk macosx metallib .work/tmp/split_fast.air -o .work/tmp/split_fast.metallib
-xcrun -sdk macosx metallib .work/tmp/split_more.air -o .work/tmp/split_more.metallib
-zig build test-fp4-kernels -Dcpu=apple_m1
-zig build tf-split-bf16-bench -Dcpu=apple_m1
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/split-bf16-tensorops.md#L245-L252) require that historical checkout; the current tree no longer contains all referenced files.
 
 The combined build and test exited 0 under `heavy.py`. The measurement used the same wrapper as above with `GPU_GATE_MAX_GPU_PCT=60 GPU_GATE_MAX_UTIL_PCT=60`. Its third attempt exited 0 and printed `bench_exit=0 post_cpu_exit=0`; the first two attempts were discarded because the immediate post-run CPU check returned 75. Peak charged memory in the accepted attempt was 0.8 GB and worst host pressure was 2.

@@ -162,7 +162,7 @@ edge bit-equal. On the lane's final commit `6c4e53305`:
   trees are unchanged, so Flint's DFlash2 output is too.
 - One earlier `test-qwen27` run failed in `safetensors_copied_test` ("close drops cache after unmapping": expected 0,
   found 2). It passed on rerun and passes on main; it is host page-cache state, not this lane.
-- `tools/zig/lean_new.py` against `b77ed8fd0`: 256 problems on both, 0 new.
+- [tools/zig/lean_new.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_new.py) against `b77ed8fd0`: 256 problems on both, 0 new.
 
 ## Conditions
 

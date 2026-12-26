@@ -122,7 +122,7 @@ All at `665006b84` unless named.
   retrieval. `code-c02` hits the same cap on the exact path and finishes with passing tests under `both`. One lost
   case is within the rule's limit of one; the top-1 rule above is what `both` fails.
 - `zig build native -Dcpu=apple_m1`: exit 0; `tensorfold-native` sha256 `5cf29037fe18...`.
-- `tools/zig/lean_new.py` against main: 256 problems, 256 on the base, 0 new.
+- [tools/zig/lean_new.py](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/lean_new.py) against main: 256 problems, 256 on the base, 0 new.
 
 ## Profile attribution
 

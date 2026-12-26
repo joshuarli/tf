@@ -61,18 +61,6 @@ The best llama.cpp Inkling stack (#32808 indexed bias, #32752 and #32883 chunkin
 
 Raw records are in `campaign/kernels/inkling-b2-runs/`.
 
-```sh
-make -C campaign fetch NAMES="llama.cpp-upstream inkling-2-mini-nvfp4-xl-gguf"
-mkdir -p .work/src/llama.cpp-upstream@af5c58347fdb/tree
-tar -xzf .work/src/llama.cpp-upstream@af5c58347fdb/llama.cpp-af5c58347fdbc2cd19e65b278e81c8f528f8a175.tar.gz \
-  -C .work/src/llama.cpp-upstream@af5c58347fdb/tree --strip-components 1
-(cd .work/src/llama.cpp-upstream@af5c58347fdb/tree && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON \
-  -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF && cmake --build build --target llama-server llama-bench)
-INKLING_MODEL="$HOME/models/Inkling-2-Mini-oQ4e-mtp@3eea042751cd" sh campaign/fx/sweep-subagents.sh N 4096
-sh campaign/comparators/llama-cpp/sweep-subagents.sh N 4096
-LLAMA_TAG=f16-nocache LLAMA_CACHE_MIB=0 sh campaign/comparators/llama-cpp/sweep-subagents.sh 4 4096
-OMLX_MTP=off sh campaign/comparators/omlx/sweep-concurrency.sh
-OMLX_MTP=on sh campaign/comparators/omlx/sweep-concurrency.sh
-```
+[Recorded commands at 581ed5eba](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/campaign/kernels/inkling-b2-baselines.md#L64-L76) require that historical checkout; the current tree no longer contains all referenced files.
 
 Every sweep ran with `.work/tmp/gates` (from [the f16 KV procedure](inkling-f16-kv.md#served-agent-sweeps)) first on `PATH` and `PERF_GATE_MAX_BUSY_CORES=4`. Each agent count ran once.

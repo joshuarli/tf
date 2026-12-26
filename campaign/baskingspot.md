@@ -46,7 +46,7 @@ alone. Named package imports and comptime-created APIs remain outside the linter
 Keep the first real-tree pass advisory, inspect false positives, then enforce the reviewed scope without adding
 an unbounded legacy cleanup. Suppress individual justified findings with a reason. Preserve `make lint`'s
 compile/link and kernel-contract checks, the existing lean checker and the no-formatter policy documented in
-[Zig conformance](../docs/zig-conformance.md). Do not enable the whole upstream house style by default.
+[Zig conformance](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/docs/zig-conformance.md). Do not enable the whole upstream house style by default.
 
 An advisory scan of `zig/`, `tools/zig/` and `build.zig` used released ziglint v0.9.0,
 [`281f71a6c2ea`](https://github.com/baskingspot/ziglint/tree/281f71a6c2ea3d1e88c35ffe471813da249d6bc0),
@@ -55,7 +55,7 @@ including 914 `Z026` empty catches, and a missing-compiler warning. This is tria
 0.17.1 gate; many hits are deliberate cleanup or syntactic heuristics. The newer main pin has an additional
 rule absent from this release. Missing input and malformed configuration were both observed to exit zero.
 
-One inspected `Z026` finding has a concrete contract: [disk_namespace.zig](../zig/src/sessions/disk_namespace.zig)
+One inspected `Z026` finding has a concrete contract: [disk_namespace.zig](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/src/sessions/disk_namespace.zig)
 promises owner-only prompt-state directories but suppresses `setPermissions` failure in `prepare`.
 Add a failing permission-change fixture, check lock/cleanup behavior, and make the success/error contract
 explicit. This is an error-handling finding, not evidence of an exploit. Do not turn it into blanket catch removal.
@@ -78,7 +78,7 @@ the optional dense DFA trades memory for simpler transitions. Preserve these con
 | Pattern lengths | No explicit u16 limit in the trie. | The automaton rejects lengths over 65,535 bytes; preserve a fallback. |
 | Token boundaries | Raw/normalized paths, `lstrip`/`rstrip`, request masks. | Preserve byte offsets, strip behavior and masked-span refusals. |
 
-Reuse [tokenizer parity](../tools/zig/tokenizer_parity.py),
+Reuse [tokenizer parity](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/tokenizer_parity.py),
 [tokenizer tests](../zig/src/core/tokenizer/tokenizer_test.zig) and
 [masked fixtures](../zig/src/core/tokenizer/masked_test.zig). Add only missing discriminator cases:
 overlapping/shared prefixes, duplicate normalized spellings, empty inputs, long patterns and masked boundaries.
@@ -94,11 +94,11 @@ Those are useful conventions for a small matcher comparison. Reuse existing harn
 as a pinned development dependency if it removes more maintenance than it adds.
 
 Its benchmark helper defaults to ReleaseFast. TensorFold's
-[stream-scan benchmark](../zig/build/stream_scan_bench.zig) deliberately defaults to ReleaseSafe, matching the
+[stream-scan benchmark](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/build/stream_scan_bench.zig) deliberately defaults to ReleaseSafe, matching the
 server module. Build both comparison arms with the same shipping mode and CPU target. Keep setup/reset costs
 explicit, consume the computed result, and report repeated measurements. A benchmark-only win is not served TTFT.
 
-The existing [macOS allocator runner](../zig/build/test_allocator.zig) patches the pinned compiler runner to
+The existing [macOS allocator runner](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/build/test_allocator.zig) patches the pinned compiler runner to
 disable allocation stack traces while preserving test/leak reporting; it has threaded-allocation and planted-leak
 checks. Other runners enforce fixture-specific diagnostics. Preserve those contracts and the campaign's rejection
 of skipped checkpoint tests. testingx's simple runner does not provide the built-in fuzz protocol; keep the
@@ -115,7 +115,7 @@ ASCII whitespace, so it cannot replace a strict decoder without preserving that 
 [text](https://github.com/baskingspot/text/blob/e6ac19bd3a74dc411d2263d794539bc6604bd331/README.md)
 is explicitly incubating. More importantly, TensorFold intentionally combines Unicode 16 character categories
 with Unicode 9 normalization for HF tokenizer parity: see the
-[table generator](../tools/zig/unicode_tables.py) and [normalization fixtures](../zig/src/core/tokenizer/unicode_nfkc_test.zig).
+[table generator](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/tools/zig/unicode_tables.py) and [normalization fixtures](../zig/src/core/tokenizer/unicode_nfkc_test.zig).
 Updating to a newer UCD is a semantic change that can change token IDs. Borrow generation/conformance practices;
 do not swap in newer normalization or full case-folding rules as a performance cleanup.
 
@@ -124,7 +124,7 @@ do not swap in newer normalization or full case-folding rules as a performance c
 [fastmem's dispatch](https://github.com/baskingspot/fastmem/blob/7a722f67bff0af8be0dfc2294da3ab6283adadf8/src/root.zig)
 selects its tuned aarch64 kernels only for ELF; macOS gets the generic fallback. The export layer also requires
 ELF and LLVM. Its EC2/glibc comparisons do not establish a Mac win. TensorFold already has a
-[libSystem memcpy check](../zig/build/metal_server.zig) and a documented compiler-rt linkage failure under 0.17.1.
+[libSystem memcpy check](https://github.com/joshuarli/tf/blob/581ed5eba5f262f932e88fb38be1ce4796f67e80/zig/build/metal_server.zig) and a documented compiler-rt linkage failure under 0.17.1.
 Investigate that existing issue before considering replacements. Linux reuse can be reconsidered with a relevant
 CPU profile and same-target comparison; it does not belong on the active Mac critical path.
 
